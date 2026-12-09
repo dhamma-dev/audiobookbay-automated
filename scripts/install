@@ -1,0 +1,65 @@
+#!/bin/bash
+
+#=================================================
+# IMPORT GENERIC HELPERS
+#=================================================
+
+source /usr/share/yunohost/helpers
+source _common.sh
+
+#=================================================
+# VALIDATE INSTALL ANSWERS
+#=================================================
+
+ynh_script_progression "Validating the download client configuration..."
+abb_validate_client
+
+#=================================================
+# SET UP SOURCE FILES AND PYTHON ENVIRONMENT
+#=================================================
+
+ynh_script_progression "Setting up source files..."
+abb_copy_source
+
+abb_setup_venv
+
+#=================================================
+# APP INITIAL CONFIGURATION
+#=================================================
+
+ynh_script_progression "Writing the application configuration..."
+abb_write_env
+
+#=================================================
+# SYSTEM CONFIGURATION
+#=================================================
+
+ynh_script_progression "Adding system configurations related to $app..."
+
+abb_prepare_log_dir
+
+# Create a dedicated NGINX config using the conf/nginx.conf template
+ynh_config_add_nginx
+
+# Create a dedicated systemd config
+ynh_config_add_systemd
+
+yunohost service add "$app" --description="AudioBook Bay search and download frontend" --log="/var/log/$app/$app.log"
+
+ynh_config_add_logrotate
+
+#=================================================
+# START SYSTEMD SERVICE
+#=================================================
+
+ynh_script_progression "Starting $app's systemd service..."
+
+ynh_systemctl --service="$app" --action="start" \
+    --log_path="/var/log/$app/$app.log" \
+    --wait_until="Download client"
+
+#=================================================
+# END OF SCRIPT
+#=================================================
+
+ynh_script_progression "Installation of $app completed"

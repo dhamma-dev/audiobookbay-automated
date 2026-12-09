@@ -1,0 +1,159 @@
+#:schema https://raw.githubusercontent.com/YunoHost/apps/master/schemas/manifest.v2.schema.json
+
+packaging_format = 2
+
+id = "audiobookbay-automated"
+name = "AudiobookBay Automated"
+description.en = "Search AudioBook Bay and send audiobooks to your download client"
+description.fr = "Recherchez des livres audio sur AudioBook Bay et envoyez-les à votre client de téléchargement"
+
+version = "2.0.0~ynh1"
+
+maintainers = []
+
+[upstream]
+# No license file exists in the upstream repository as of this packaging.
+# Replace with the project's real SPDX identifier if a license is added.
+license = "NONE"
+code = "https://github.com/vinglyy/audiobookbay-automated"
+
+[integration]
+yunohost = ">= 12.1.40"
+helpers_version = "2.1"
+architectures = "all"
+multi_instance = false
+ldap = "not_relevant"
+sso = true
+disk = "400M"
+ram.build = "500M"
+ram.runtime = "200M"
+
+[install]
+    [install.domain]
+    type = "domain"
+
+    [install.path]
+    type = "path"
+    default = "/audiobookbay"
+
+    [install.init_main_permission]
+    type = "group"
+    default = "visitors"
+    help.en = "Choose who may use the app. You can change this later in the YunoHost admin UI."
+    help.fr = "Choisissez qui peut utiliser l'application. Vous pourrez modifier ceci plus tard dans l'interface d'administration de YunoHost."
+
+    [install.download_client]
+    ask.en = "Which download client should receive the audiobooks?"
+    help.en = "The app sends magnets to this client; it does not download files itself."
+    help.fr = "L'application envoie les aimants à ce client ; elle ne télécharge pas les fichiers elle-même."
+    type = "select"
+    choices = ["qbittorrent", "transmission", "delugeweb", "putio"]
+    default = "qbittorrent"
+
+    [install.dl_host]
+    ask.en = "Download client host (qBittorrent/Transmission)"
+    type = "string"
+    optional = true
+    example = "192.168.1.10"
+    visible = "download_client == 'qbittorrent' || download_client == 'transmission'"
+
+    [install.dl_scheme]
+    ask.en = "Download client scheme (qBittorrent/Transmission)"
+    type = "select"
+    choices = ["http", "https"]
+    default = "http"
+    visible = "download_client == 'qbittorrent' || download_client == 'transmission'"
+
+    [install.dl_port]
+    ask.en = "Download client WebUI/RPC port (qBittorrent/Transmission)"
+    type = "number"
+    optional = true
+    example = 8080
+    visible = "download_client == 'qbittorrent' || download_client == 'transmission'"
+
+    [install.dl_username]
+    ask.en = "Download client username (qBittorrent/Transmission)"
+    type = "string"
+    optional = true
+    visible = "download_client == 'qbittorrent' || download_client == 'transmission'"
+
+    [install.dl_password]
+    ask.en = "Download client password"
+    type = "password"
+    optional = true
+    visible = "download_client != 'putio'"
+
+    [install.dl_url]
+    ask.en = "Deluge Web UI URL"
+    help.en = "Full URL including the scheme, for example http://192.168.1.10:8112"
+    type = "string"
+    optional = true
+    example = "http://192.168.1.10:8112"
+    visible = "download_client == 'delugeweb'"
+
+    [install.dl_category]
+    ask.en = "Download client category/label"
+    type = "string"
+    optional = true
+    default = "Audiobookbay-Audiobooks"
+    visible = "download_client != 'putio'"
+
+    [install.save_path_base]
+    ask.en = "Base save path (optional)"
+    help.en = "Per-book subfolders are created below this path. Leave empty for the client's default."
+    type = "string"
+    optional = true
+    example = "/audiobooks"
+    visible = "download_client != 'putio'"
+
+    [install.putio_client_id]
+    ask.en = "Put.io OAuth client ID (only for Put.io)"
+    type = "string"
+    optional = true
+    visible = "download_client == 'putio'"
+
+    [install.putio_client_secret]
+    ask.en = "Put.io OAuth client secret (only for Put.io)"
+    type = "password"
+    optional = true
+    visible = "download_client == 'putio'"
+
+    [install.putio_access_token]
+    ask.en = "Put.io static access token (only for Put.io)"
+    help.en = "Alternatively, configure an OAuth client ID and secret and log in from the app."
+    type = "password"
+    optional = true
+    visible = "download_client == 'putio'"
+
+    [install.putio_save_parent_id]
+    ask.en = "Put.io destination folder ID (optional)"
+    type = "string"
+    optional = true
+    visible = "download_client == 'putio'"
+
+    [install.use_tor]
+    ask.en = "Route AudioBook Bay requests through Tor by default?"
+    help.en = "Each visitor can still toggle Tor/Direct in the app. Tor must be installed (it is pulled in automatically)."
+    type = "boolean"
+    default = true
+
+    [install.log_admin_users]
+    ask.en = "Users who can see the download log and settings (comma-separated)"
+    help.en = "Leave empty to let every user with access to the app see them."
+    type = "string"
+    optional = true
+
+[resources]
+    [resources.system_user]
+
+    [resources.install_dir]
+
+    [resources.data_dir]
+
+    [resources.permissions]
+    main.url = "/"
+
+    [resources.ports]
+
+    [resources.apt]
+    packages = "python3-dev, python3-venv, build-essential, libffi-dev, libssl-dev, tor"

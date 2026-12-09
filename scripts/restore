@@ -1,0 +1,67 @@
+#!/bin/bash
+
+#=================================================
+# IMPORT GENERIC HELPERS
+#=================================================
+
+source /usr/share/yunohost/helpers
+source _common.sh
+
+#=================================================
+# RESTORE THE APPLICATION SOURCE
+#=================================================
+
+ynh_script_progression "Restoring the app source..."
+ynh_restore "$install_dir/app"
+
+#=================================================
+# RESTORE THE DATA DIRECTORY
+#=================================================
+
+ynh_script_progression "Restoring the data directory..."
+ynh_restore "$data_dir"
+
+# Make sure the restored files are usable by the app user, and that secrets
+# stay private even if the archive had looser permissions.
+chown -R "$app:$app" "$install_dir" "$data_dir"
+chmod 600 "$data_dir/env" 2>/dev/null || true
+[[ -f "$data_dir/secret_key" ]] && chmod 600 "$data_dir/secret_key"
+
+#=================================================
+# REBUILD THE PYTHON ENVIRONMENT
+#=================================================
+
+abb_setup_venv
+
+#=================================================
+# RESTORE SYSTEM CONFIGURATIONS
+#=================================================
+
+ynh_script_progression "Restoring system configurations related to $app..."
+
+abb_prepare_log_dir
+
+ynh_config_add_nginx
+ynh_config_add_systemd
+
+yunohost service add "$app" --description="AudioBook Bay search and download frontend" --log="/var/log/$app/$app.log"
+
+ynh_config_add_logrotate
+
+#=================================================
+# RELOAD NGINX AND START THE APP SERVICE
+#=================================================
+
+ynh_script_progression "Reloading NGINX and starting $app's service..."
+
+ynh_systemctl --service="$app" --action="start" \
+    --log_path="/var/log/$app/$app.log" \
+    --wait_until="Download client"
+
+ynh_systemctl --service=nginx --action=reload
+
+#=================================================
+# END OF SCRIPT
+#=================================================
+
+ynh_script_progression "Restoration completed for $app"

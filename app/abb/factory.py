@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 
 from flask import Flask, session
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .clients import ClientRegistry
 from .config import CLIENT_LABELS, Config
@@ -91,6 +92,14 @@ def create_app(config: Config | None = None, start: bool = True) -> Flask:
     _setup_logging(config.log_level)
 
     app = Flask(__name__)  # templates/ and static/ live inside the abb package
+
+    # Trust the reverse proxy in front of the app. x_prefix matters for
+    # deployments under a subpath (e.g. YunoHost's /audiobookbay): nginx strips
+    # the prefix and sends it as X-Forwarded-Prefix, so Flask can rebuild
+    # prefixed URLs (static assets, redirects, forms). The app is only
+    # reachable through that proxy, which is what makes these headers safe.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
     app.secret_key = load_secret_key(config)
     init_security(app, config)
 

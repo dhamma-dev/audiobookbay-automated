@@ -18,6 +18,15 @@
     return meta ? meta.content : '';
   }
 
+  // The app may be mounted under a URL prefix (e.g. /audiobookbay behind
+  // YunoHost's reverse proxy). Server-rendered links already carry the prefix;
+  // AJAX endpoints need it too.
+  function appUrl(path) {
+    const meta = document.querySelector('meta[name="app-base"]');
+    const base = meta ? meta.content.replace(/\/$/, '') : '';
+    return base + path;
+  }
+
   function jsonHeaders() {
     return { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken() };
   }
@@ -95,7 +104,7 @@
 
     setButtonLoading(btn, true);
     try {
-      const res = await fetch('/send', {
+      const res = await fetch(appUrl('/send'), {
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ link, title }),
@@ -241,7 +250,7 @@
     if (!Array.isArray(results) || results.length === 0) {
       return Promise.reject(new Error('No results to sort.'));
     }
-    const p = fetch('/api/rank', Object.assign({
+    const p = fetch(appUrl('/api/rank'), Object.assign({
       method: 'POST',
       headers: jsonHeaders(),
       body: JSON.stringify({ query, results }),
@@ -308,7 +317,7 @@
   async function handlePrefetchToggle(input) {
     const mode = input.checked ? 'on' : 'off';
     try {
-      await fetch('/settings/prefetch', {
+      await fetch(appUrl('/settings/prefetch'), {
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ mode }),
@@ -629,7 +638,7 @@
     if (!items.length) return;
     let data;
     try {
-      const res = await fetch('/api/ownership', Object.assign({
+      const res = await fetch(appUrl('/api/ownership'), Object.assign({
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ items }),
@@ -1121,7 +1130,7 @@
 
     setSeriesSending(btn, true);
     try {
-      const res = await fetch('/send/batch', {
+      const res = await fetch(appUrl('/send/batch'), {
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ items, batch_label: label }),
@@ -1213,7 +1222,7 @@
     if (manual && btn) btn.disabled = true;
 
     try {
-      const res = await fetch('/api/status');
+      const res = await fetch(appUrl('/api/status'));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || 'Failed to load downloads');
 
@@ -1266,7 +1275,7 @@
   async function handleRouteToggle(checkbox) {
     const mode = checkbox.checked ? 'tor' : 'direct';
     try {
-      const res = await fetch('/settings/route', {
+      const res = await fetch(appUrl('/settings/route'), {
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ mode }),
@@ -1297,7 +1306,7 @@
     const original = btn.innerHTML;
     btn.innerHTML = '<span class="spinner-icon" aria-hidden="true"></span> Renewing…';
     try {
-      const res = await fetch('/tor/renew', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() } });
+      const res = await fetch(appUrl('/tor/renew'), { method: 'POST', headers: { 'X-CSRF-Token': csrfToken() } });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || 'Could not renew circuit');
       showToast(data.message || 'Requested a new Tor circuit.', 'success');
@@ -1332,7 +1341,7 @@
 
   let torPollTimer = null;
   function pollConnection() {
-    fetch('/api/connection')
+    fetch(appUrl('/api/connection'))
       .then((r) => r.json())
       .then((d) => {
         if (d.tor_status === 'ready' || d.route_mode === 'direct') {
@@ -1348,7 +1357,7 @@
   async function handleSearchDirect(btn) {
     btn.disabled = true;
     try {
-      const res = await fetch('/settings/route', {
+      const res = await fetch(appUrl('/settings/route'), {
         method: 'POST',
         headers: jsonHeaders(),
         body: JSON.stringify({ mode: 'direct' }),

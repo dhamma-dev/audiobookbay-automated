@@ -26,9 +26,10 @@ def putio_auth():
     if not s.config.putio_client_id:
         return jsonify({"message": "put.io client ID not configured"}), 400
 
-    # Build the redirect URI from the current request so it works no matter
-    # what host/port the app is reached on, and stash it for the callback.
-    dynamic_redirect_uri = f"{request.host_url.rstrip('/')}/putio/callback"
+    # Build the redirect URI from the current request (respecting any mount
+    # prefix) unless the operator pinned one, and stash it for the callback.
+    dynamic_redirect_uri = (s.config.putio_redirect_uri
+                            or url_for("putio.putio_callback", _external=True))
     session["dynamic_redirect_uri"] = dynamic_redirect_uri
     # OAuth CSRF guard: the callback must echo this state back.
     state = secrets.token_urlsafe(16)

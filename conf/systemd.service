@@ -1,0 +1,41 @@
+[Unit]
+Description=AudiobookBay Automated
+After=network-online.target tor.service tor@default.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP__
+Group=__APP__
+WorkingDirectory=__INSTALL_DIR__/app
+Environment=PYTHONUNBUFFERED=1
+Environment=HOST=127.0.0.1
+Environment=PORT=__PORT__
+EnvironmentFile=__DATA_DIR__/env
+ExecStart=__INSTALL_DIR__/venv/bin/python __INSTALL_DIR__/app/main.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillMode=mixed
+
+StandardOutput=append:/var/log/__APP__/__APP__.log
+StandardError=inherit
+SyslogIdentifier=__APP__
+
+# Sandboxing. Keep the system-call filter permissive: the app may spawn its
+# own Tor process if nothing is listening on the SOCKS port.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectSystem=full
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target

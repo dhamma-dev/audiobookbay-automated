@@ -125,6 +125,23 @@ Get a token: Put.io → **Settings → Account → API / "Your OAuth Apps"** →
 an application → copy its **OAuth Token**. If both are configured, the OAuth
 session token (Option A) takes precedence.
 
+### YunoHost
+
+This repository includes a native YunoHost package at its root. Install it
+directly from the repository URL and answer the download-client questions in
+the install form:
+
+```bash
+yunohost app install https://github.com/vinglyy/audiobookbay-automated
+```
+
+The package runs the app as a systemd service with a Python virtualenv and
+nginx reverse proxy, stores data under `/home/yunohost.app/audiobookbay-automated`,
+and lets YunoHost's SSO/permissions control access. All later configuration
+(Gemini, Audiobookshelf, Hardcover, …) is available from the in-app **Settings**
+page. See [docs/yunohost.md](docs/yunohost.md) for paths, the env file, Tor
+behaviour, and backup/restore details.
+
 ### Other configuration
 
 All of the following are optional.

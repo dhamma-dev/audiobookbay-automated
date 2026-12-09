@@ -1,0 +1,37 @@
+#!/bin/bash
+
+#=================================================
+# IMPORT GENERIC HELPERS
+#=================================================
+
+source /usr/share/yunohost/helpers
+
+ynh_print_info "Declaring files to be backed up..."
+
+#=================================================
+# BACKUP THE APPLICATION SOURCE
+#=================================================
+# The virtualenv is deliberately not backed up: it is rebuilt from
+# requirements.txt on restore.
+
+ynh_backup "$install_dir/app"
+
+#=================================================
+# BACKUP THE DATA DIR
+#=================================================
+# downloads.db, the persisted Flask secret key, and the EnvironmentFile.
+
+ynh_backup "$data_dir"
+
+#=================================================
+# BACKUP SYSTEM CONFIGURATION
+#=================================================
+
+ynh_backup "/etc/nginx/conf.d/$domain.d/$app.conf"
+ynh_backup "/etc/systemd/system/$app.service"
+
+#=================================================
+# END OF SCRIPT
+#=================================================
+
+ynh_print_info "Backup script completed for $app. (YunoHost will then actually copy those files to the archive)."

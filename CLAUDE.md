@@ -46,6 +46,7 @@ why v2 looks like this.
 | `app/tests/` | pytest suite; CI gates image builds on it. |
 | `app/abs_match_spike.py` | Standalone matcher eval CLI; imports `abb.matching` only. |
 | `Dockerfile`, `docker-compose.yaml` | python:3.12-slim + tor, non-root (uid 1000), `HEALTHCHECK` → `/healthz`. |
+| `manifest.toml`, `scripts/`, `conf/` | Native YunoHost package at the repo root (systemd + venv + nginx, no Docker). See [`docs/yunohost.md`](docs/yunohost.md). |
 | `docs/` | Deep dives (architecture, library matching, development, v2 review). |
 
 ## Core subsystems (one line each — details in docs)
@@ -116,3 +117,6 @@ python3 app/abs_match_spike.py --selftest     # matcher eval CLI, offline mode
 - The app trusts reverse-proxy auth headers, which is only safe because it's
   reachable exclusively through the proxy. Don't add features assuming the
   header is unforgeable outside that setup.
+- Subpath deployments (YunoHost) rely on `ProxyFix(x_prefix=1)` plus the
+  `app-base` meta tag / `appUrl()` helper for AJAX calls. Keep new `fetch()`
+  paths relative to `appUrl()` and use `url_for()` for server-side links.
