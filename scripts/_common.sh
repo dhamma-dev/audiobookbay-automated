@@ -88,8 +88,8 @@ abb_validate_client() {
         qbittorrent|transmission)
             [[ -n "${dl_host:-}" && -n "${dl_port:-}" && -n "${dl_username:-}" && -n "${dl_password:-}" ]] \
                 || ynh_die "Please provide the host, port, username and password of your ${download_client} WebUI/RPC."
-            [[ "${dl_port}" =~ ^[0-9]+$ ]] \
-                || ynh_die "The download client port must be a number."
+            [[ "${dl_port}" =~ ^[0-9]+$ ]] && (( 10#$dl_port >= 1 && 10#$dl_port <= 65535 )) \
+                || ynh_die "The download client port must be a number between 1 and 65535."
             ;;
         delugeweb)
             [[ -n "${dl_url:-}" && -n "${dl_password:-}" ]] \

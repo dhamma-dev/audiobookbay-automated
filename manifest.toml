@@ -66,9 +66,15 @@ ram.runtime = "200M"
 
     [install.dl_port]
     ask.en = "Download client WebUI/RPC port (qBittorrent/Transmission)"
-    type = "number"
+    # Kept as a string on purpose. The v2 manifest schema has no min/max for
+    # number fields, and the web admin applies a "must be <= max" rule whenever
+    # a number field has such a bound; with the bound serialized as null it
+    # renders as "" and rejects every value ("must be ... lesser than .").
+    type = "string"
     optional = true
-    example = 8080
+    example = "8080"
+    pattern.regexp = "^[0-9]{1,5}$"
+    pattern.error = "Enter the port as a number, e.g. 8080."
     visible = "download_client == 'qbittorrent' || download_client == 'transmission'"
 
     [install.dl_username]

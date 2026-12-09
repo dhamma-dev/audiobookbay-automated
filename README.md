@@ -127,12 +127,21 @@ session token (Option A) takes precedence.
 
 ### YunoHost
 
-This repository includes a native YunoHost package at its root. Install it
-directly from the repository URL and answer the download-client questions in
-the install form:
+This repository includes a native YunoHost package at its root. YunoHost only
+accepts custom-app URLs whose repository name ends in `_ynh`, so rename the
+GitHub repo to `audiobookbay-automated_ynh` (GitHub redirects old URLs), then
+install it and answer the download-client questions in the install form:
 
 ```bash
-yunohost app install https://github.com/vinglyy/audiobookbay-automated
+yunohost app install https://github.com/vinglyy/audiobookbay-automated_ynh
+```
+
+Alternatively, install from a clone on the server (the CLI accepts a folder
+path and skips the `_ynh` URL check):
+
+```bash
+git clone https://github.com/vinglyy/audiobookbay-automated /tmp/abb_ynh
+yunohost app install /tmp/abb_ynh
 ```
 
 The package runs the app as a systemd service with a Python virtualenv and
