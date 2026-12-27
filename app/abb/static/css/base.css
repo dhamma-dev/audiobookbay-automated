@@ -18,6 +18,14 @@ html {
   display: none !important;
 }
 
+
+
+@media screen and (max-width: 40rem) {
+  .navbar-text {
+    max-width: 0px;
+    opacity: 0;
+  }
+}
 body {
   margin: 0;
   padding: 0;
