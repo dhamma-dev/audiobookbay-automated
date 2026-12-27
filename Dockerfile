@@ -6,7 +6,7 @@ FROM python:3.12-slim
 # containers otherwise, and the worker's output would lag or never appear).
 ENV PYTHONUNBUFFERED=1
 
-# Tor, so the app can route AudiobookBay requests through it. The app starts
+# Tor, so the app can route Sktorrent.eu requests through it. The app starts
 # and manages the tor process itself; no system service needed.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tor \

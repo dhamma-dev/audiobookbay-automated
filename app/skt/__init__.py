@@ -1,4 +1,4 @@
-"""AudiobookBay Automated — application package.
+"""Sktorrent Automated — application package.
 
 Importing this package (or any module in it) has no side effects: no Tor
 process, no disk writes, no network. Everything is wired together by

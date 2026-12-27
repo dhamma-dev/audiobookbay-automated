@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="app-base" content="{{ request.script_root }}">
-    <title>{% block title %}AudiobookBay{% endblock %} — {{ page_title_suffix }}</title>
+    <title>{% block title %}Sktorrent{% endblock %} — {{ page_title_suffix }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,7 +22,7 @@
         <div class="navbar-inner">
             <a href="{{ url_for('pages.search') }}" class="navbar-brand">
                 <img src="{{ url_for('static', filename='images/favicon.svg') }}" alt="">
-                <label class="navbar-text">AudiobookBay</label> 
+                <label class="navbar-text">Sktorrent</label> 
             </a>
             <div class="navbar-links">
                 <a href="{{ url_for('pages.search') }}" class="{% if request.endpoint == 'pages.search' %}active{% endif %}">
@@ -84,8 +84,8 @@
                         <span class="conn-mode-label">{% if route_mode == 'tor' and tor_status == 'starting' %}Tor · starting…{% elif route_mode == 'tor' %}Tor{% else %}Direct{% endif %}</span>
                     </button>
                     <div class="conn-popover" id="conn-popover" hidden>
-                        <p class="conn-popover-title">AudioBook Bay routing</p>
-                        <p class="conn-popover-note">Only affects AudioBook Bay search &amp; magnet lookups. Downloads and Smart sort always go direct.</p>
+                        <p class="conn-popover-title">Sktorrent.eu routing</p>
+                        <p class="conn-popover-note">Only affects Sktorrent.eu search &amp; magnet lookups. Downloads and Smart sort always go direct.</p>
 
                         <label class="conn-switch">
                             <input type="checkbox" id="conn-route-tor" data-action="conn-route"
@@ -101,8 +101,9 @@
 
                         <p class="conn-popover-warn conn-direct-warning"{% if route_mode == 'tor' %} hidden{% endif %}>
                             <i data-lucide="alert-triangle" aria-hidden="true"></i>
-                            Direct mode reveals your server's real IP to AudioBook Bay.
+                            Direct mode reveals your server's real IP to Sktorrent.eu.
                         </p>
+                        <p class="conn-popover-note">Use Tor with care: logging into a personal Sktorrent account from changing Tor exits can trigger the tracker's protections. Direct is the default.</p>
 
                         {% if tor_renewable %}
                         <button type="button" class="btn btn-secondary conn-renew-btn" data-action="conn-renew"
@@ -132,6 +133,12 @@
     </nav>
 
     <main class="content">
+        {% if skt_config_error %}
+        <div class="alert alert-error" role="alert">
+            <i data-lucide="alert-octagon" aria-hidden="true"></i>
+            <span>{{ skt_config_error }}</span>
+        </div>
+        {% endif %}
         {% if client_config_error %}
         <div class="alert alert-error" role="alert">
             <i data-lucide="alert-octagon" aria-hidden="true"></i>
@@ -142,7 +149,7 @@
     </main>
 
     <footer class="footer">
-        Powered by AudioBook Bay
+        Search powered by Sktorrent.eu
     </footer>
 
     <div id="toast-container" role="region" aria-live="polite" aria-label="Notifications"></div>

@@ -1,6 +1,6 @@
 """Tor lifecycle: launch, bootstrap, circuit renewal, status.
 
-AudiobookBay requests can be routed through Tor so the mirror only ever sees a
+Sktorrent requests can be routed through Tor so the mirror only ever sees a
 Tor exit node, never the server's real IP. The app starts and manages its own
 tor process (with a localhost control port so a circuit can be renewed on
 demand). If something is already listening on the SOCKS port it is reused
@@ -22,7 +22,7 @@ import subprocess
 import tempfile
 import threading
 
-log = logging.getLogger("abb.tor")
+log = logging.getLogger("skt.tor")
 
 
 def _socks_port_open(port):
@@ -64,7 +64,7 @@ class TorManager:
             log.info("'tor' binary not found; running Direct-only. Install Tor to enable it.")
             return
 
-        data_dir = tempfile.mkdtemp(prefix="abb-tor-")
+        data_dir = tempfile.mkdtemp(prefix="skt-tor-")
         log.info("starting Tor (SOCKS 127.0.0.1:%s, control %s)...",
                  self.config.tor_socks_port, self.config.tor_control_port)
         self._process = subprocess.Popen(

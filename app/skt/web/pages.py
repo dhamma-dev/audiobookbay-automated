@@ -70,14 +70,14 @@ def search():
 
 
 def _cover_host_allowed(url, config):
-    """Only ABB-hosted art is ever proxied — this must not become an open
-    proxy. Anything else keeps the ordinary hotlink."""
+    """Only Sktorrent-hosted art (cdn.sktorrent.eu) is ever proxied — this must
+    not become an open proxy. Anything else keeps the ordinary hotlink."""
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
         return False
-    abb = config.abb_hostname.lower()
-    return host == abb or host.endswith("." + abb)
+    base_host = (urlparse(config.skt_base_url).hostname or "sktorrent.eu").lower()
+    return host == base_host or host.endswith(".sktorrent.eu")
 
 
 def _proxied_cover(url, config):
@@ -133,7 +133,7 @@ def status():
 @bp.route("/upgrades")
 def upgrades():
     """Upgrade Radar: below-par owned copies (low effective bitrate,
-    per-chapter MP3 rips) with a one-click ABB search for each. Everything is
+    per-chapter MP3 rips) with a one-click SKT search for each. Everything is
     local arithmetic on the cached index. Worst copies first."""
     s = svc()
     if not s.library.enabled:
@@ -148,7 +148,7 @@ def upgrades():
 @bp.route("/wanted")
 def wanted():
     """Hardcover wanted-list dashboard: every 'Want to Read' book with its
-    pipeline status and, when found, the best ABB match ready to send."""
+    pipeline status and, when found, the best SKT match ready to send."""
     s = svc()
     if not s.wanted.enabled:
         return render_template("wanted.html", enabled=False, active=[], owned=[],

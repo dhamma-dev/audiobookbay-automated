@@ -32,7 +32,7 @@ CLIENT_REQUIRED_ENV = {
 
 
 # Feature-tier settings editable on the in-app Settings page (see
-# abb/settings.py). Deployment plumbing (DOWNLOAD_CLIENT/DL_*/PUTIO_* creds,
+# skt/settings.py). Deployment plumbing (DOWNLOAD_CLIENT/DL_*/PUTIO_* creds,
 # Tor, LOG_*, PORT) is deliberately NOT here: it describes container wiring
 # and belongs to the stack alone. LOG_ADMIN_USERS is also excluded on purpose
 # — the list that gates the settings page must not be editable from it.
@@ -76,13 +76,21 @@ def _parse_thinking_budget(raw: str | None) -> int | None:
 
 @dataclass
 class Config:
-    # --- AudiobookBay + outbound ---
-    abb_hostname: str = "audiobookbay.lu"
+    # --- Sktorrent + outbound ---
+    skt_base_url: str = "https://sktorrent.eu"
+    skt_username: str | None = None
+    skt_password: str | None = None
+    skt_uid: str | None = None
+    skt_pass: str | None = None
+    skt_category: str = "24"        # 24 = "Mluvené slovo" (spoken word / audiobooks)
+    skt_trackers: list[str] = field(default_factory=list)
     request_timeout: float | None = 45.0
 
     # --- Tor ---
-    use_tor: bool = True            # default route for new visitors
-    tor_autostart: bool = True
+    # Off by default: rotating Tor exits with a personal tracker login risks
+    # account bans. Visitors can still toggle Tor in the UI if they opt in.
+    use_tor: bool = False            # default route for new visitors
+    tor_autostart: bool = False
     tor_socks_port: int = 9050
     tor_control_port: int = 9051
     tor_bootstrap_timeout: int = 90
@@ -95,7 +103,7 @@ class Config:
     dl_port: str | None = None
     dl_username: str | None = None
     dl_password: str | None = None
-    dl_category: str = "Audiobookbay-Audiobooks"
+    dl_category: str = "Sktorrent-Audiobooks"
     save_path_base: str | None = None
 
     # --- put.io ---
@@ -165,10 +173,16 @@ class Config:
             dl_url = f"{dl_scheme}://{dl_host}:{dl_port}"
 
         return cls(
-            abb_hostname=g("ABB_HOSTNAME", "audiobookbay.lu"),
+            skt_base_url=(g("SKT_BASE_URL", "https://sktorrent.eu") or "").strip().rstrip("/"),
+            skt_username=(g("SKT_USERNAME") or "").strip() or None,
+            skt_password=g("SKT_PASSWORD") or None,
+            skt_uid=(g("SKT_UID") or "").strip() or None,
+            skt_pass=(g("SKT_PASS") or "").strip() or None,
+            skt_category=(g("SKT_CATEGORY", "24") or "24").strip(),
+            skt_trackers=[t.strip() for t in (g("SKT_TRACKERS") or "").split(",") if t.strip()],
             request_timeout=_parse_timeout(g("REQUEST_TIMEOUT")),
-            use_tor=is_truthy(g("USE_TOR", "true")),
-            tor_autostart=is_truthy(g("TOR_AUTOSTART", "true")),
+            use_tor=is_truthy(g("USE_TOR", "false")),
+            tor_autostart=is_truthy(g("TOR_AUTOSTART", "false")),
             tor_socks_port=int(g("TOR_SOCKS_PORT", "9050")),
             tor_control_port=int(g("TOR_CONTROL_PORT", "9051")),
             tor_bootstrap_timeout=int(g("TOR_BOOTSTRAP_TIMEOUT", "90")),
@@ -179,7 +193,7 @@ class Config:
             dl_port=dl_port,
             dl_username=g("DL_USERNAME"),
             dl_password=g("DL_PASSWORD"),
-            dl_category=g("DL_CATEGORY", "Audiobookbay-Audiobooks"),
+            dl_category=g("DL_CATEGORY", "Sktorrent-Audiobooks"),
             save_path_base=g("SAVE_PATH_BASE"),
             putio_client_id=g("PUTIO_CLIENT_ID"),
             putio_client_secret=g("PUTIO_CLIENT_SECRET"),
@@ -251,6 +265,16 @@ class Config:
         pref = self.preferred_language.lower()
         return pref in lang or lang in pref
 
+    def validate_skt(self) -> tuple[bool, str]:
+        """Sktorrent is semi-private: either username/password or uid/pass cookies
+        must be configured, otherwise searches will always come back empty."""
+        if self.skt_uid and self.skt_pass:
+            return True, ""
+        if self.skt_username and self.skt_password:
+            return True, ""
+        return False, ("Sktorrent credentials missing. Set SKT_USERNAME + SKT_PASSWORD "
+                       "(or SKT_UID + SKT_PASS cookies).")
+
     def validate_client(self) -> tuple[bool, str]:
         """DOWNLOAD_CLIENT is required, must name a supported client, and that
         client must have the env it needs — a misconfigured deploy fails loudly
@@ -274,8 +298,11 @@ class Config:
             return "set" if x else "not set"
 
         ok, err = self.validate_client()
+        skt_ok, skt_err = self.validate_skt()
         lines = [
-            f"ABB host: {self.abb_hostname} (timeout {self.request_timeout or 'unbounded'}s)",
+            f"SKT base: {self.skt_base_url}, category {self.skt_category} "
+            f"(timeout {self.request_timeout or 'unbounded'}s)",
+            "SKT account: " + ("configured" if skt_ok else f"[CONFIG ERROR] {skt_err}"),
             f"Default route: {'Tor' if self.use_tor else 'Direct'}"
             + (f", SOCKS 127.0.0.1:{self.tor_socks_port}" if self.tor_autostart else " (autostart off)"),
             f"Download client: {self.download_client or '(not set)'}"

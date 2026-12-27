@@ -11,7 +11,7 @@ this before changing any `abs_match*` code or the ownership endpoints.
    *not* a claim the user doesn't own it — so a slight title variation can never
    mislead. This is a deliberate product decision: false negatives (no badge)
    are cheap; false positives (wrong badge / re-download) are not.
-2. **The user's library never leaves the box.** We may send *public* ABB result
+2. **The user's library never leaves the box.** We may send *public* SKT result
    metadata to Gemini (that's smart sort), but never anything about what the
    user owns. The LLM canonicalizes public results; the ownership **join runs
    locally** against the ABS index.
@@ -32,7 +32,7 @@ come from. No library data is sent — the LLM is *not* told what the user owns.
 Plus a **live poll** that re-checks un-owned results in place so a book that
 finishes downloading flips to owned without a re-search.
 
-## The matcher — `app/abb/matching.py` (pure, stdlib only)
+## The matcher — `app/skt/matching.py` (pure, stdlib only)
 
 No import side effects (like everything in the package); usable from the app, the tests, and the spike. Key pieces:
 
@@ -42,7 +42,7 @@ No import side effects (like everything in the package); usable from the app, th
   only count as the same author if surnames agree (compatible first initial); a
   shared first name alone scores below the gate. This is what stops
   "same title, different author" false positives.
-- `score_pair(abb, item)` → `(tier, score, reason)` where tier is
+- `score_pair(skt, item)` → `(tier, score, reason)` where tier is
   `STRONG`/`MAYBE`/`NONE`. A strong title match is **gated on the author**;
   guards then *demote* (never promote):
   - **Foreign-edition guard** (`foreign_edition`) — a non-English edition
@@ -51,15 +51,16 @@ No import side effects (like everything in the package); usable from the app, th
   - **Bundle/range guard** (`is_multi_volume`) — a bundle/box set matched
     against a single owned volume is demoted (you own book 10, not the 1–10
     bundle).
-- `best_match(abb, items)` → best `(tier, score, item, reason)`.
-- `candidates(abb, items, k)` → top-k scored items (the cheap "blocker"; kept for
+- `best_match(skt, items)` → best `(tier, score, item, reason)`.
+- `candidates(skt, items, k)` → top-k scored items (the cheap "blocker"; kept for
   a possible future LLM-verify path).
-- `split_title_author(raw)` — ABB titles are usually `Title - Author`.
+- `split_title_author(raw)` — SKT titles are often `Author - Title …` (Czech/Slovak
+  uploads); the matcher handles both orders and diacritics-folded variants.
 
 **Tuning knobs** are module-level constants at the top: `STRONG_TITLE`,
 `MAYBE_TITLE`, `AUTHOR_MIN`, `SERIES_BONUS`. Only `STRONG` ever becomes a badge.
 
-## App integration — `app/abb/library.py` (`AbsLibrary`)
+## App integration — `app/skt/library.py` (`AbsLibrary`)
 
 - `get_index(max_age=None)` — fetches + caches the ABS library in memory
   (`ABS_CACHE_TTL`, default 900s). `max_age` forces a fresher snapshot but still
@@ -139,12 +140,14 @@ first "book" library), `ABS_CACHE_TTL` (default 900). See README for details.
 
 ## Evaluating & tuning — `app/abs_match_spike.py`
 
-Standalone CLI (safe to delete). Imports `abb.matching` only.
+Standalone CLI (safe to delete). Uses `skt.matching` for scoring and the shared
+`skt.scraper` for live SKT queries.
 - `--selftest` — 9 offline regression cases covering the guards (the same cases
   live in `tests/test_matching.py`, which CI runs).
-- `python abs_match_spike.py "query" …` — live: pulls the ABS library, scrapes a
-  real ABB search (through the container's Tor when run via `docker compose
-  exec`), prints each result's best match. `STRONG` rows are what would badge;
+- `python abs_match_spike.py "query" …` — live: pulls the ABS library, logs in
+  with `SKT_USERNAME`/`SKT_PASSWORD` and scrapes a real SKT search (through the
+  container's configured route), prints each result's best match. `STRONG` rows
+  are what would badge;
   `maybe`/`none` show recall so you can set thresholds.
 
 ## History / decisions

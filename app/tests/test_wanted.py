@@ -1,10 +1,10 @@
-from abb.wanted import (WantedService, candidate_payload, parse_hardcover_wanted,
+from skt.wanted import (WantedService, candidate_payload, parse_hardcover_wanted,
                         wanted_queries)
 from tests.conftest import make_config
 
 
 def test_query_ladder_broad_first():
-    # Subtitle and volume designators are cut so ABB's AND-ish search can't
+    # Subtitle and volume designators are cut so SKT's AND-ish search can't
     # zero out; the surname-narrowed query is the fallback.
     assert wanted_queries("The Way of Kings (The Stormlight Archive, Book 1)",
                           "Brandon Sanderson") == \
@@ -82,7 +82,7 @@ def test_candidate_payload_is_slim():
 
 
 def test_due_rows_and_requeue(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -108,7 +108,7 @@ def test_due_rows_and_requeue(tmp_path):
 
 def test_mark_sent_by_link_matches_pick_and_alternatives(tmp_path):
     import json
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -116,10 +116,10 @@ def test_mark_sent_by_link_matches_pick_and_alternatives(tmp_path):
 
     store.wanted_upsert({
         "hc_id": 1, "title": "Dune", "status": "found",
-        "best_link": "https://abb/pick",
-        "candidates": json.dumps([{"link": "https://abb/pick"},
-                                  {"link": "https://abb/alt"}])})
-    svc.mark_sent_by_link("https://abb/alt")  # user chose the alternative
+        "best_link": "https://skt/pick",
+        "candidates": json.dumps([{"link": "https://skt/pick"},
+                                  {"link": "https://skt/alt"}])})
+    svc.mark_sent_by_link("https://skt/alt")  # user chose the alternative
     (row,) = store.wanted_rows()
     assert row["status"] == "sent"
 
@@ -134,7 +134,7 @@ class FakeLibrary:
 
 
 def test_owned_sweep_flips_rows_that_landed(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -162,7 +162,7 @@ def test_owned_sweep_flips_rows_that_landed(tmp_path):
 
 
 def test_owned_sweep_noop_without_abs(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -174,7 +174,7 @@ def test_owned_sweep_noop_without_abs(tmp_path):
 
 
 def test_skip_and_unskip_lifecycle(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -215,7 +215,7 @@ def test_skip_and_unskip_lifecycle(tmp_path):
 
 def test_owned_sweep_covers_skipped_rows(tmp_path):
     # A skipped book that lands in the library is done — ownership wins.
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -260,7 +260,7 @@ class FakeOutbound:
 
 
 def autodownload_service(tmp_path, book):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k",
                       wanted_auto_download=True)
     store = Store(cfg)
@@ -273,7 +273,7 @@ def autodownload_service(tmp_path, book):
     return svc, store, clients
 
 
-M4B_BOOK = {"title": "Dune - Frank Herbert", "link": "https://audiobookbay.lu/abss/dune/",
+M4B_BOOK = {"title": "Dune - Frank Herbert", "link": "https://sktorrent.eu/torrent/details.php?id=9dc0593cda2fafb505c76eeec65dd0640264f669",
             "format": "M4B", "bitrate": "128 kbps", "size": "500 MB",
             "language": "English", "keywords": [], "is_m4b": True}
 
@@ -315,7 +315,7 @@ def test_autodownload_off_leaves_found_alone(tmp_path):
 
 
 def test_add_manual_checks_library_and_duplicates(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -366,7 +366,7 @@ def test_manual_add_autodownloads_any_format_as_the_user(tmp_path):
 
 
 def test_sync_never_deletes_manual_rows(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()
@@ -381,7 +381,7 @@ def test_sync_never_deletes_manual_rows(tmp_path):
 
 
 def test_remove_manual_only(tmp_path):
-    from abb.storage import Store
+    from skt.storage import Store
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     store = Store(cfg)
     store.init()

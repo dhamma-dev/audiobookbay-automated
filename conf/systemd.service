@@ -1,5 +1,5 @@
 [Unit]
-Description=AudiobookBay Automated
+Description=Sktorrent Automated
 After=network-online.target tor.service tor@default.service
 Wants=network-online.target
 

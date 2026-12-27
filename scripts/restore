@@ -31,7 +31,7 @@ chmod 600 "$data_dir/env" 2>/dev/null || true
 # REBUILD THE PYTHON ENVIRONMENT
 #=================================================
 
-abb_setup_venv
+skt_setup_venv
 
 #=================================================
 # RESTORE SYSTEM CONFIGURATIONS
@@ -39,12 +39,12 @@ abb_setup_venv
 
 ynh_script_progression "Restoring system configurations related to $app..."
 
-abb_prepare_log_dir
+skt_prepare_log_dir
 
 ynh_config_add_nginx
 ynh_config_add_systemd
 
-yunohost service add "$app" --description="AudioBook Bay search and download frontend" --log="/var/log/$app/$app.log"
+yunohost service add "$app" --description="Sktorrent.eu search and download frontend" --log="/var/log/$app/$app.log"
 
 ynh_config_add_logrotate
 
@@ -56,7 +56,7 @@ ynh_script_progression "Reloading NGINX and starting $app's service..."
 
 ynh_systemctl --service="$app" --action="start" \
     --log_path="/var/log/$app/$app.log" \
-    --wait_until="Download client"
+    --wait_until="SKT account"
 
 ynh_systemctl --service=nginx --action=reload
 

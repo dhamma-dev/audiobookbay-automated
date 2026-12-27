@@ -39,7 +39,7 @@ jobs:
         run: python -m pytest app -q
 
       - name: Syntax-check client JS
-        run: node --check app/abb/static/js/app.js && node --check app/abb/static/js/icons.js
+        run: node --check app/skt/static/js/app.js && node --check app/skt/static/js/icons.js
 
   build:
     name: Build and Push Multi-Architecture Image to GHCR
@@ -66,7 +66,7 @@ jobs:
       - name: Compute image tags
         id: image
         run: |
-          name=ghcr.io/$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/audiobookbay-automated
+          name=ghcr.io/$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/sktorrent-automated
           # printf, not echo: echo's trailing newline used to get translated
           # into a trailing dash by tr -c, so branch tags published as "dev-"
           # instead of "dev" from the first release until July 2026.

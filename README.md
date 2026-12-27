@@ -1,29 +1,32 @@
-# AudiobookBay Automated
+# Sktorrent.eu Automated
 
-A lightweight self-hosted web app for finding audiobooks on
-[**AudioBook Bay**](https://audiobookbay.lu/) and sending them straight to your
-download client — with the AudioBook Bay traffic routed through Tor, M4B results
-floated to the top, and an optional Gemini-powered "Smart sort" that cleans up
-AudioBook Bay's noisy search ordering.
+A lightweight self-hosted web app for finding audiobooks in the
+[**Sktorrent.eu**](https://sktorrent.eu/) *Mluvené slovo* (spoken word) category
+and sending them straight to your download client — with M4B results floated to
+the top, optional Tor routing, and an optional Gemini-powered "Smart sort" that
+cleans up the tracker's noisy search ordering.
 
 Supported download clients: **qBittorrent, Transmission, Deluge, and Put.io.**
 Once a download finishes, the files are ready for a library manager like
 [**Audiobookshelf**](https://www.audiobookshelf.org/) to pick up.
 
 > **This app does not download, store, or move any audiobook files itself.** It
-> searches AudioBook Bay, builds magnet links from the infohashes shown there,
-> and hands them to your chosen client. All downloading and storage happen there.
+> searches Sktorrent.eu with one shared tracker account, builds magnet links from
+> the 40-hex infohashes in each torrent's `details.php?id=…`, and hands them to
+> your chosen client. All downloading and storage happen there.
 
 ---
 
 ## Features
 
-- **Search AudioBook Bay** by title, author, or keywords, with covers and
-  metadata (format, bitrate, size, language) shown for each result.
-- **Tor by default, with per-user controls** — all AudioBook Bay requests go
-  through a Tor circuit, so the mirror only ever sees a Tor exit node, never your
-  server's IP. The app starts and manages its own Tor process; a navbar menu lets
-  each visitor toggle Tor ⇄ Direct and request a fresh exit IP on demand.
+- **Search Sktorrent.eu's `Mluvené slovo` (audiobook) category** by title,
+  author, or keywords (diacritics-insensitive), with covers and metadata (size,
+  format, language, seeds, added date, genres) shown for each result.
+- **Direct by default, optional Tor with per-user controls** — Direct is the
+  default so a personal tracker login isn't flagged for changing exit IPs. A
+  navbar menu lets each visitor opt into Tor and request a fresh exit IP on
+  demand. All other traffic (Gemini, Audiobookshelf, Hardcover, download client)
+  goes direct either way.
 - **M4B prioritized** — M4B results (single-file audiobooks with chapters) are
   highlighted and floated to the top automatically.
 - **Smart sort (optional)** — re-rank a noisy result set with Google Gemini:
@@ -39,8 +42,9 @@ Once a download finishes, the files are ready for a library manager like
 - **"In your library" flagging (optional)** — results you already own in
   Audiobookshelf get a discreet badge, with a *Hide owned* toggle. Matched
   locally and precision-first. See [In your library](#in-your-library-audiobookshelf).
-- **No AudioBook Bay account needed** — magnet links are built from the public
-  infohashes on each listing.
+- **One shared Sktorrent.eu account** — the tracker is semi-private; anonymous
+  searches return no results. Configure `SKT_USERNAME` + `SKT_PASSWORD` (or
+  `SKT_UID` + `SKT_PASS` cookies) once for all users.
 
 ---
 
@@ -50,6 +54,8 @@ Once a download finishes, the files are ready for a library manager like
 
 - One supported **download client**: qBittorrent, Transmission, or Deluge (each
   with its WebUI/RPC enabled), or a **Put.io** account.
+- One **Sktorrent.eu account** (shared by all users of the instance) — the
+  tracker requires login before returning search results.
 - **Docker** (recommended) or Python 3.10+ to run it directly.
 - *(Optional)* A **Google Gemini API key** if you want the Smart sort feature.
 
@@ -75,7 +81,7 @@ DL_HOST=192.168.1.123          # IP or hostname of your client
 DL_PORT=8080                   # WebUI / RPC port
 DL_USERNAME=YOUR_USER          # client username (not needed for Deluge)
 DL_PASSWORD=YOUR_PASSWORD      # client password
-DL_CATEGORY=abb-downloader     # category/label applied to added torrents
+DL_CATEGORY=skt-downloader     # category/label applied to added torrents
 SAVE_PATH_BASE=/audiobooks     # Optional: root save path (as the CLIENT sees it)
 ```
 
@@ -128,24 +134,24 @@ session token (Option A) takes precedence.
 ### YunoHost
 
 This repository includes a native YunoHost package at its root. YunoHost only
-accepts custom-app URLs whose repository name ends in `_ynh`, so rename the
-GitHub repo to `audiobookbay-automated_ynh` (GitHub redirects old URLs), then
-install it and answer the download-client questions in the install form:
+accepts custom-app URLs whose repository name ends in `_ynh`, so install from
+`sktorrent-automated_ynh` and answer the shared Sktorrent account and
+download-client questions in the install form:
 
 ```bash
-yunohost app install https://github.com/vinglyy/audiobookbay-automated_ynh
+yunohost app install https://github.com/vinglyy/sktorrent-automated_ynh
 ```
 
 Alternatively, install from a clone on the server (the CLI accepts a folder
 path and skips the `_ynh` URL check):
 
 ```bash
-git clone https://github.com/vinglyy/audiobookbay-automated /tmp/abb_ynh
-yunohost app install /tmp/abb_ynh
+git clone https://github.com/vinglyy/sktorrent-automated_ynh /tmp/skt_ynh
+yunohost app install /tmp/skt_ynh
 ```
 
 The package runs the app as a systemd service with a Python virtualenv and
-nginx reverse proxy, stores data under `/home/yunohost.app/audiobookbay-automated`,
+nginx reverse proxy, stores data under `/home/yunohost.app/sktorrent-automated`,
 and lets YunoHost's SSO/permissions control access. All later configuration
 (Gemini, Audiobookshelf, Hardcover, …) is available from the in-app **Settings**
 page. See [docs/yunohost.md](docs/yunohost.md) for paths, the env file, Tor
@@ -156,9 +162,13 @@ behaviour, and backup/restore details.
 All of the following are optional.
 
 ```env
-ABB_HOSTNAME=audiobookbay.lu   # AudioBook Bay mirror to use (default shown)
-REQUEST_TIMEOUT=45             # Cap (seconds) on AudiobookBay fetches (default 45; 0/off = no cap)
-PREFERRED_LANGUAGE=English     # Float this language's results up; unset = no preference
+SKT_USERNAME=your-username      # Shared Sktorrent.eu account (required for search)
+SKT_PASSWORD=your-password      # ...or SKT_UID + SKT_PASS session cookies
+SKT_BASE_URL=https://sktorrent.eu
+SKT_CATEGORY=24                # 24 = Mluvené slovo (spoken word / audiobooks)
+# SKT_TRACKERS=                # optional comma-separated tracker override
+REQUEST_TIMEOUT=45             # Cap (seconds) on Sktorrent.eu fetches (default 45; 0/off = no cap)
+PREFERRED_LANGUAGE=Czech       # Float this language's results up; unset = no preference
 
 # Add an extra link to the navigation bar (e.g. your audiobook player)
 NAV_LINK_NAME=Open Audiobook Player
@@ -195,11 +205,11 @@ download-client, and logging settings deliberately stay environment-only.
 > normal result order, and (when Smart sort is enabled) tells Gemini to rank
 > other-language editions far lower. Leave it unset to treat all languages
 > equally. It's a plain-text match against each listing's language field, so use
-> the word as the mirror shows it (e.g. `English`).
+> the word as the tracker shows it (e.g. `Czech`, `Slovak`, `English`).
 
 ### Smart sort (Gemini)
 
-AudioBook Bay's own search is noisy and often floats irrelevant posts to the
+Sktorrent.eu's own search is noisy and often floats irrelevant posts to the
 top. When a Google Gemini API key is configured, a **Smart sort** button appears
 above your results. It asks Gemini to re-rank the *already-loaded* results by how
 well they match your query (preferring M4B on ties), hides clearly-irrelevant
@@ -249,11 +259,11 @@ RANK_THINKING_BUDGET=0                       # Default 0 (fastest); N allows thi
 > model's own default thinking. The server logs `[SMART SORT] … in Xs` so you
 > can compare, and if a model rejects the budget the app retries without it.
 
-> **Privacy note:** unlike AudioBook Bay scraping, the Smart sort request goes
+> **Privacy note:** unlike Sktorrent.eu scraping, the Smart sort request goes
 > **directly to Google's API and is _not_ routed through Tor**. Only your search
 > query and minimal result metadata (title, format, bitrate, language, size,
-> keywords) are sent — never links, covers, or the mirror hostname. Leave
-> `GEMINI_API_KEY` unset if you'd rather nothing leaves your server.
+> keywords, seeds) are sent — never links, covers, or the tracker hostname.
+> Leave `GEMINI_API_KEY` unset if you'd rather nothing leaves your server.
 
 ### Download log
 
@@ -299,7 +309,7 @@ ABS_TOKEN=your-abs-api-token                 # Settings → Users → (you) → 
 # ABS_CACHE_TTL=900                          # optional; library cache lifetime (seconds)
 ```
 
-The matcher (`app/abb/matching.py`) is **precision-first**: it only ever asserts a
+The matcher (`app/skt/matching.py`) is **precision-first**: it only ever asserts a
 positive, and only when confident. A strong title match is *gated on the author*
 (so a same-title / wrong-author result is rejected), foreign-language editions
 and bundles matched against a single owned volume are held back, and a match it
@@ -339,11 +349,13 @@ replace the junk in one send.
 ABS_LOW_KBPS=63   # Optional; flag owned copies at/below this effective bitrate
 ```
 
-### Hardcover wanted list
+### Hardcover wanted list (off by default)
 
-Connect your [Hardcover](https://hardcover.app) account and your **“Want to
-Read” list becomes a dashboard**: a **Wanted** page appears in the nav where
-every wanted book is pre-searched on AudioBook Bay in the background and moves
+The wanted-list subsystem is kept from the ABB port but is **disabled unless
+`HARDCOVER_API_KEY` is set**; Hardcover has sparse Czech/Slovak audiobook
+coverage compared to Sktorrent's catalogue. If you do connect
+[Hardcover](https://hardcover.app), your **“Want to Read” list becomes a dashboard**: a **Wanted** page appears in the nav where
+every wanted book is pre-searched on Sktorrent.eu in the background and moves
 through a pipeline — *Queued → Found → Sent → In your library* (books you
 already own in Audiobookshelf are marked instead of searched).
 
@@ -397,9 +409,9 @@ confident stays a dashboard suggestion for you to decide.
 > book, ever** — it fires only when a search first finds results, and the
 > rating is persisted (found = settled). Set `WANTED_LLM=false` for a fully
 > deterministic pipeline (M4B/language/bitrate rules, no calls at all). What
-> the model sees is the wanted book's public title/author and the public ABB
+> the model sees is the wanted book's public title/author and the public SKT
 > listing metadata — never your library. Hardcover is queried a couple of
-> times per sync window (well under their 60 req/min limit), and ABB is
+> times per sync window (well under their 60 req/min limit), and SKT is
 > searched through your normal Tor/Direct routing at most a few books per
 > minute. Heads-up: Hardcover API tokens expire every January 1st, and their
 > API is in beta.
@@ -407,49 +419,47 @@ confident stays a dashboard suggestion for you to decide.
 #### Evaluating / tuning the matcher
 
 `app/abs_match_spike.py` is a companion CLI (safe to delete) that prints how each
-result of a real ABB search matches your library, so you can judge precision and
+result of a real SKT search matches your library, so you can judge precision and
 recall on your own data. It reuses the app's Tor and `.env`:
 
 ```bash
-# offline logic check — no ABS or ABB needed, exercises the matcher + guards:
-docker compose exec audiobookbay-automated python abs_match_spike.py --selftest
+# offline logic check — no ABS or SKT needed, exercises the matcher + guards:
+docker compose exec sktorrent-automated python abs_match_spike.py --selftest
 
-# live run against your library + real ABB searches:
-docker compose exec audiobookbay-automated \
+# live run against your library + real SKT searches:
+docker compose exec sktorrent-automated \
     python abs_match_spike.py "cradle" "land fit for heroes"
 ```
 
 `STRONG` rows are what become a badge; `maybe`/`none` are shown only to gauge
-recall. Thresholds live at the top of `app/abb/matching.py`.
+recall. Thresholds live at the top of `app/skt/matching.py`.
 
-### Tor
+### Tor (optional, off by default)
 
-AudioBook Bay requests (search and magnet-link lookups) are routed through Tor by
-default, so the mirror only ever sees a Tor exit node rather than your server's
-real IP. The app launches and manages its own Tor process on startup — nothing
-extra needs to be running, and the Docker image bundles the `tor` binary.
-Requests to your download client and to Google are **not** proxied.
+Sktorrent.eu requests go **Direct by default** (`USE_TOR=false`,
+`TOR_AUTOSTART=false`). Tor is off deliberately: you are logged into a tracker
+account, and rotating exit IPs can trigger the tracker's account protections.
+If you opt in, the app launches and manages its own Tor process (the Docker
+image and YunoHost package both bundle `tor`). Requests to your download client,
+Gemini, Audiobookshelf, and Hardcover are **never** proxied.
 
 Tor bootstraps **in the background**, so the app is reachable the instant it
 starts rather than waiting for the circuit. If you open the page while Tor is
 still connecting and your default route is Tor, search waits and enables itself
-the moment Tor is ready — or you can switch to Direct and search immediately.
-Defaulting to Direct (`USE_TOR=false`) lets you search right away regardless.
+the moment Tor is ready — or switch back to Direct and search immediately.
 
 **Per-user controls.** A **Connection** menu in the navbar lets each visitor:
 
-- **Toggle Tor ⇄ Direct** for AudioBook Bay traffic. The choice is remembered in
-  your browser. (Direct mode reveals your server's real IP to the mirror.)
-- **Request a new Tor circuit** — if the current exit can't reach the mirror or
+- **Toggle Tor ⇄ Direct** for Sktorrent.eu traffic. The choice is remembered in
+  your browser. (Direct mode reveals your server's real IP to Sktorrent.eu.)
+- **Request a new Tor circuit** — if the current exit can't reach the tracker or
   is being blocked, this gets a fresh exit IP without a restart.
 
 These variables are all optional:
 
 ```env
-USE_TOR=true                # DEFAULT route for new visitors: true = Tor, false = Direct.
-                            # Tor still runs either way so the toggle works; set
-                            # TOR_AUTOSTART=false to not run Tor at all.
-TOR_AUTOSTART=true          # Set to false to use an already-running Tor instead.
+USE_TOR=false               # DEFAULT route for new visitors: false = Direct, true = Tor
+TOR_AUTOSTART=false         # Set true to have the app spawn/manage Tor on demand
                             # Circuit renewal requires the app-managed Tor.
 TOR_SOCKS_PORT=9050         # SOCKS port the app starts Tor on / connects to
 TOR_CONTROL_PORT=9051       # Control port (localhost) used for circuit renewal
@@ -470,11 +480,11 @@ Transmission, Deluge, or Put.io as above):
 
 ```yaml
 services:
-  audiobookbay-automated:
-    image: ghcr.io/dhamma-dev/audiobookbay-automated:latest
+  sktorrent-automated:
+    image: ghcr.io/vinglyy/sktorrent-automated:latest
     ports:
       - "5078:5078"
-    container_name: audiobookbay-automated
+    container_name: sktorrent-automated
     volumes:
       - ./data:/data                             # download log + session secret key
     environment:
@@ -484,10 +494,13 @@ services:
       - DL_PORT=8080
       - DL_USERNAME=admin
       - DL_PASSWORD=pass
-      - DL_CATEGORY=abb-downloader
+      - DL_CATEGORY=Sktorrent-Audiobooks
       - SAVE_PATH_BASE=/audiobooks
+      # Shared Sktorrent.eu account (required)
+      - SKT_USERNAME=YOUR_SKT_USERNAME
+      - SKT_PASSWORD=YOUR_SKT_PASSWORD
       # Optional
-      - ABB_HOSTNAME=audiobookbay.lu
+      - SKT_CATEGORY=24                           # Mluvené slovo
       - GEMINI_API_KEY=YOUR_GEMINI_KEY            # enables Smart sort
       - NAV_LINK_NAME=Open Audiobook Player
       - NAV_LINK_URL=https://audiobooks.yourdomain.com/
@@ -568,5 +581,5 @@ Who added which book, when, and over which route — for shared instances.
 ![Download log table](https://github.com/user-attachments/assets/d8b5ce15-1c3e-4482-b98b-3ed8a8a2cf0c)
 
 ### Per-user Tor routing
-Toggle AudioBook Bay traffic between Tor and Direct, or request a fresh exit IP.
+Toggle Sktorrent.eu traffic between Tor and Direct, or request a fresh exit IP.
 ![Connection routing popover with a Tor toggle and new-circuit button](https://github.com/user-attachments/assets/e638324f-29b1-4766-814b-ddf0f93b07dd)

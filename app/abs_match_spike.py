@@ -1,45 +1,40 @@
 """
 Audiobookshelf match spike -- an eval CLI, safe to delete.
 
-Pulls your Audiobookshelf library, scrapes a real AudioBook Bay search, and
-prints how well each ABB result matches something you already own -- so we can
+Pulls your Audiobookshelf library, scrapes a real Sktorrent.eu search, and
+prints how well each SKT result matches something you already own -- so we can
 judge precision/recall on YOUR data before committing to any UI.
 
 Run it inside the running container so it reuses the app's Tor and .env:
 
-    docker compose exec audiobookbay-automated \
+    docker compose exec sktorrent-automated \
         python abs_match_spike.py "cradle" "land fit for heroes"
 
-Offline logic check (no ABS or ABB needed):
+Offline logic check (no ABS or SKT needed):
 
-    docker compose exec audiobookbay-automated python abs_match_spike.py --selftest
+    docker compose exec sktorrent-automated python abs_match_spike.py --selftest
 
 Environment (add ABS_* to your .env):
     ABS_URL          e.g. https://audiobooks.example.com   (required for live runs)
     ABS_TOKEN        Audiobookshelf API token (Settings -> Users -> your user)
     ABS_LIBRARY_ID   optional; defaults to the first "book" library
-    ABB_HOSTNAME     optional; defaults to audiobookbay.lu (shared with the app)
-    TOR_SOCKS_PORT   optional; defaults to 9050 (the app's Tor)
+    SKT_USERNAME     required for live runs (shared tracker account)
+    SKT_PASSWORD     required for live runs (or SKT_UID + SKT_PASS cookies)
 """
 
 import os
-import re
 import sys
 import requests
-from bs4 import BeautifulSoup
 
-from abb import matching as abs_match
+from skt import matching as abs_match
+from skt.config import Config
+from skt.scraper import Scraper
 
 # .strip() guards against trailing spaces/newlines in .env values, which would
 # otherwise produce an invalid URL like "http://host:8080 /api/libraries".
 ABS_URL = (os.getenv("ABS_URL") or "").strip().rstrip("/")
 ABS_TOKEN = (os.getenv("ABS_TOKEN") or "").strip()
 ABS_LIBRARY_ID = (os.getenv("ABS_LIBRARY_ID") or "").strip()
-ABB_HOSTNAME = os.getenv("ABB_HOSTNAME", "audiobookbay.lu")
-TOR_SOCKS_PORT = os.getenv("TOR_SOCKS_PORT", "9050")
-
-_UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                     "(KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36"}
 
 TIER_MARK = {abs_match.STRONG: "✓ STRONG", abs_match.MAYBE: "~ maybe ", abs_match.NONE: "· none  "}
 
@@ -89,63 +84,45 @@ def load_library(library_id):
     return items
 
 
-# --- AudioBook Bay (minimal scrape, routed through the app's Tor) ------------
+# --- Sktorrent.eu (uses the app's logged-in scraper) -------------------------
 def _session():
-    """Reuse the container's Tor SOCKS proxy if it's up; fall back to direct."""
+    """Direct requests session; set USE_TOR=true + a local Tor to route."""
     s = requests.Session()
-    proxy = f"socks5h://127.0.0.1:{TOR_SOCKS_PORT}"
-    s.proxies = {"http": proxy, "https": proxy}
-    try:
-        s.get("https://check.torproject.org/api/ip", timeout=15)
-        print(f"  (routing ABB through Tor on 127.0.0.1:{TOR_SOCKS_PORT})")
-        return s
-    except Exception:
-        print("  (Tor SOCKS not reachable -- scraping ABB DIRECTLY, your real IP is exposed)")
-        s.proxies = {}
-        return s
+    if Config.from_env({}).use_tor:
+        proxy = "socks5h://127.0.0.1:9050"
+        s.proxies = {"http": proxy, "https": proxy}
+        print("  (routing SKT through Tor on 127.0.0.1:9050)")
+    else:
+        print("  (scraping SKT DIRECTLY, your real IP is exposed)")
+    return s
 
 
-def _split_title_author(raw):
-    return abs_match.split_title_author(raw)
-
-
-def search_abb(session, query, max_pages=2):
+def search_skt(session, query, max_pages=2):
+    config = Config.from_env({})
+    scraper = Scraper(config, outbound=None)
+    books = scraper.search(query, max_pages=max_pages, sess=session) or []
     results = []
-    for page in range(1, max_pages + 1):
-        url = f"https://{ABB_HOSTNAME}/page/{page}/?s={query.replace(' ', '+')}"
-        resp = session.get(url, headers=_UA, timeout=60)
-        if resp.status_code != 200:
-            break
-        posts = BeautifulSoup(resp.text, "html.parser").select(".post")
-        if not posts:
-            break
-        for post in posts:
-            a = post.select_one(".postTitle > h2 > a")
-            if not a:
-                continue
-            raw = a.text.strip()
-            title, author = _split_title_author(raw)
-            # Grab the post's Language field (like the app does) so the foreign
-            # -edition guard can use it alongside any marker in the title.
-            lm = re.search(r"Language:\s*([A-Za-z]+)", post.get_text(" ", strip=True))
-            language = lm.group(1) if lm else ""
-            results.append({"raw": raw, "title": title, "author": author, "language": language})
+    for book in books:
+        raw = book["title"]
+        title, author = abs_match.split_title_author(raw)
+        results.append({"raw": raw, "title": title, "author": author,
+                        "language": book.get("language", "")})
     return results
 
 
 # --- Reporting ---------------------------------------------------------------
 def run_query(session, library, query):
     print(f"\n=== '{query}' ===")
-    hits = search_abb(session, query)
+    hits = search_skt(session, query)
     if not hits:
-        print("  no ABB results")
+        print("  no SKT results")
         return 0, 0, 0
     counts = {abs_match.STRONG: 0, abs_match.MAYBE: 0, abs_match.NONE: 0}
-    for abb in hits:
-        tier, score, item, reason = abs_match.best_match(abb, library)
+    for skt in hits:
+        tier, score, item, reason = abs_match.best_match(skt, library)
         counts[tier] += 1
         label = TIER_MARK[tier]
-        left = abb["raw"][:58].ljust(58)
+        left = skt["raw"][:58].ljust(58)
         if item:
             right = f"-> {item['title']} / {item['author']}  [{score:.2f}; {reason}]"
         else:
@@ -156,7 +133,7 @@ def run_query(session, library, query):
     return counts[abs_match.STRONG], counts[abs_match.MAYBE], counts[abs_match.NONE]
 
 
-# --- Offline self-test (demonstrates the matcher without ABS/ABB) ------------
+# --- Offline self-test (demonstrates the matcher without ABS/SKT) ------------
 def selftest():
     def item(title, author, series=None, language="English"):
         return {"title": title, "author": author, "series": series or [],
@@ -186,7 +163,7 @@ def selftest():
     print("Self-test (thresholds: STRONG_TITLE=%.2f MAYBE_TITLE=%.2f AUTHOR_MIN=%.2f)\n"
           % (abs_match.STRONG_TITLE, abs_match.MAYBE_TITLE, abs_match.AUTHOR_MIN))
     for raw, expect in cases:
-        title, author = _split_title_author(raw)
+        title, author = abs_match.split_title_author(raw)
         tier, score, item, reason = abs_match.best_match(
             {"raw": raw, "title": title, "author": author}, library)
         matched = item["title"] if item else "-"
@@ -215,7 +192,7 @@ def main():
     print(f"\nTOTAL across {len(queries)} query(ies): "
           f"{totals[0]} strong, {totals[1]} maybe, {totals[2]} none")
     print("Only STRONG would show as an 'In your library' badge. Tune thresholds "
-          "at the top of abb/matching.py and re-run.")
+          "at the top of skt/matching.py and re-run.")
 
 
 if __name__ == "__main__":

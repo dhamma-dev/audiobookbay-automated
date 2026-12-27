@@ -14,7 +14,7 @@ gate. Three layers:
    this app never approves, and it keeps `/send` scriptable with curl.
 3. **Headers** — CSP and friends on every response. The CSP allows only
    self-hosted scripts (icons are vendored; see static/js/icons.js), Google
-   Fonts stylesheets, and https images (ABB covers are hotlinked unless
+   Fonts stylesheets, and https images (SKT covers are hotlinked unless
    COVER_PROXY is on).
 """
 
@@ -27,7 +27,7 @@ import secrets
 
 from flask import jsonify, request, session
 
-log = logging.getLogger("abb.security")
+log = logging.getLogger("skt.security")
 
 CSP = (
     "default-src 'self'; "

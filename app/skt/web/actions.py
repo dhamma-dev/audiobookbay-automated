@@ -16,13 +16,14 @@ from . import svc
 bp = Blueprint("actions", __name__)
 
 
-def _is_abb_link(url, config):
-    """True only for links on the configured AudiobookBay host. The /send
+def _is_skt_link(url, config):
+    """True only for links on the configured Sktorrent host. The /send
     endpoints take a URL from the client; without this check any authenticated
-    user could make the server fetch arbitrary URLs (SSRF) via the scrape
-    session — which, in Direct mode, originates from the server's real IP."""
+    user could make the server fetch arbitrary URLs (SSRF)."""
     try:
-        return (urlparse(url).hostname or "").lower() == config.abb_hostname.lower()
+        return (urlparse(url).hostname or "").lower() == (
+            urlparse(config.skt_base_url).hostname or "sktorrent.eu"
+        ).lower()
     except ValueError:
         return False
 
@@ -37,10 +38,10 @@ def send():
     route = s.outbound.route_mode()
     if not details_url or not title:
         return jsonify({"message": "Invalid request"}), 400
-    if not _is_abb_link(details_url, s.config):
+    if not _is_skt_link(details_url, s.config):
         s.store.record_download(user, title, details_url, None, "error",
-                                "Rejected: not an AudiobookBay link", route=route)
-        return jsonify({"message": "Only AudiobookBay links can be sent."}), 400
+                                "Rejected: not an Sktorrent link", route=route)
+        return jsonify({"message": "Only Sktorrent links can be sent."}), 400
     if not s.clients.ok:
         return jsonify({"message": s.clients.config_error}), 503
 
@@ -92,12 +93,12 @@ def send_batch():
             results.append({"link": link, "title": title, "ok": False,
                             "error": "Missing link or title"})
             continue
-        if not _is_abb_link(link, s.config):
+        if not _is_skt_link(link, s.config):
             s.store.record_download(user, title, link, None, "error",
-                                    "Rejected: not an AudiobookBay link",
+                                    "Rejected: not an Sktorrent link",
                                     batch_id, batch_label, route=route)
             results.append({"link": link, "title": title, "ok": False,
-                            "error": "Not an AudiobookBay link"})
+                            "error": "Not an Sktorrent link"})
             continue
         try:
             magnet_link = s.scraper.extract_magnet_link(link)
@@ -125,7 +126,7 @@ def send_batch():
 
 @bp.route("/settings/route", methods=["POST"])
 def set_route():
-    """Persist this browser's AudiobookBay routing choice (tor|direct)."""
+    """Persist this browser's Sktorrent routing choice (tor|direct)."""
     s = svc()
     data = request.get_json(silent=True) or {}
     mode = data.get("mode")

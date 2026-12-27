@@ -1,7 +1,7 @@
 """The ownership join and Upgrade Radar logic, exercised against a fake index —
 no Audiobookshelf, no network."""
 
-from abb.library import AbsLibrary, norm_seq, parse_kbps
+from skt.library import AbsLibrary, norm_seq, parse_kbps
 from tests.conftest import make_config
 
 

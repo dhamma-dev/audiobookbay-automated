@@ -1,10 +1,10 @@
 """The in-app settings layer: most-recently-set-wins precedence, the admin
 page, write-only secrets, and live service reload."""
 
-from abb import create_app
-from abb.config import Config
-from abb.settings import coerce, effective_config
-from abb.storage import Store
+from skt import create_app
+from skt.config import Config
+from skt.settings import coerce, effective_config
+from skt.storage import Store
 from tests.conftest import make_config
 
 
@@ -66,7 +66,7 @@ def settings_app(tmp_path, **overrides):
     cfg = make_config(log_db_path=str(tmp_path / "app.db"), **overrides)
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    app.extensions["abb"].store.init()
+    app.extensions["skt"].store.init()
     return app
 
 
@@ -85,7 +85,7 @@ def test_settings_page_admin_gate(tmp_path):
 
 def test_save_applies_live_and_never_echoes_secret(tmp_path):
     app = settings_app(tmp_path)
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     c = app.test_client()
     assert not svc.rank.enabled
 
@@ -95,7 +95,7 @@ def test_save_applies_live_and_never_echoes_secret(tmp_path):
                                   "WANTED_ROUTE": "default"})
     assert r.status_code == 302
 
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     assert svc.rank.enabled                        # applied without a restart
     assert svc.config.gemini_api_key == "sk-super-secret-123"
 
@@ -107,15 +107,15 @@ def test_save_applies_live_and_never_echoes_secret(tmp_path):
 
 def test_reset_returns_to_env(tmp_path):
     app = settings_app(tmp_path)
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     c = app.test_client()
     token = csrf_of(c)
     c.post("/settings", data={"csrf_token": token, "GEMINI_API_KEY": "sk-x",
                               "WANTED_ROUTE": "default"})
-    assert app.extensions["abb"].rank.enabled
+    assert app.extensions["skt"].rank.enabled
     # A partial POST (only the reset) must not invent overrides for absent fields.
     c.post("/settings", data={"csrf_token": token, "reset_GEMINI_API_KEY": "on"})
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     assert not svc.rank.enabled                    # back to (unset) env
     assert svc.store.settings_all() == {}
 
@@ -128,7 +128,7 @@ def test_bool_and_float_fields(tmp_path):
                               "WANTED_AUTO_DOWNLOAD": "on",
                               "ABS_LOW_KBPS": "48",
                               "WANTED_ROUTE": "tor"})
-    cfg = app.extensions["abb"].config
+    cfg = app.extensions["skt"].config
     assert cfg.wanted_auto_download is True
     assert cfg.abs_low_kbps == 48.0
     assert cfg.wanted_route == "tor"
@@ -142,7 +142,7 @@ def test_invalid_float_is_rejected_with_message(tmp_path):
                                   "WANTED_ROUTE": "default"},
                follow_redirects=True)
     assert b"must be a number" in r.data
-    assert app.extensions["abb"].config.abs_low_kbps == 63.0
+    assert app.extensions["skt"].config.abs_low_kbps == 63.0
 
 
 def test_settings_need_the_data_volume(client):

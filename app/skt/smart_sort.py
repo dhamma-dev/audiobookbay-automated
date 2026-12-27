@@ -4,7 +4,7 @@ Privacy boundary (deliberate — do not widen): only the fields in RANK_FIELDS
 plus the stable per-result id are ever sent. Links, covers, and the mirror
 hostname never leave the box, and the user's library is never in a prompt —
 ownership is joined locally (see library.py). Calls go straight to Google's
-API; Tor shields only the AudiobookBay scrape.
+API; Tor shields only the Sktorrent scrape.
 """
 
 from __future__ import annotations
@@ -15,21 +15,27 @@ import threading
 import time
 from collections import OrderedDict
 
-log = logging.getLogger("abb.rank")
+log = logging.getLogger("skt.rank")
 
 # Fields we are willing to forward to Gemini. Everything else (link, cover,
 # is_m4b, etc.) is dropped before the request is built.
-RANK_FIELDS = ("title", "format", "bitrate", "language", "size", "keywords")
+RANK_FIELDS = ("title", "format", "bitrate", "language", "size", "keywords", "seeds")
 
 RANK_SYSTEM_INSTRUCTION = (
-    "You help a user sort noisy audiobook search results. You are given the "
-    "user's search query and a list of candidate audiobooks (each with an id "
-    "and metadata). The source site's search is unreliable and often returns "
-    "irrelevant items, so your job is to rank the candidates by how well they "
-    "match what the user is most likely looking for.\n"
+    "You help a user sort noisy Czech/Slovak audiobook (spoken word) search "
+    "results from Sktorrent.eu. You are given the user's search query and a "
+    "list of candidate audiobooks (each with an id and metadata). The tracker's "
+    "search often returns a mix of professional and amateur uploads, complete "
+    "series collections, and different Czech/Slovak editions, so your job is to "
+    "rank the candidates by how well they match what the user is most likely "
+    "looking for.\n"
     "Rules:\n"
-    "- Rank strictly by relevance to the query (title/author/series match).\n"
-    "- Break genuine ties by preferring M4B format, then higher bitrate.\n"
+    "- Rank strictly by relevance to the query (title/author/series match), "
+    "ignoring diacritics and Czech/Slovak spelling variants (e.g. Zaklínač / "
+    "Zaklinac).\n"
+    "- Break genuine ties by preferring M4B format, higher bitrate, then more "
+    "seeders. Demote incomplete ('nekompletni'), amateur ('amatersky nacteno'), "
+    "TTS/AI-narrated, or wrong-language uploads behind clean complete ones.\n"
     "- Bucket each item: 'strong' (clearly matches), 'possible' (might match), "
     "or 'unlikely' (almost certainly not what they want).\n"
     "- If the query could plausibly refer to several distinct works or topics, "

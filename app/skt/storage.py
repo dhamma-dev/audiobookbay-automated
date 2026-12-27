@@ -17,7 +17,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-log = logging.getLogger("abb.storage")
+log = logging.getLogger("skt.storage")
 
 
 class Store:
@@ -76,7 +76,7 @@ class Store:
                     )
                 """)
                 self._migrate(conn, "wanted", ("candidates", "verdict", "added_by"))
-                # In-app feature settings (see abb/settings.py). env_snapshot
+                # In-app feature settings (see skt/settings.py). env_snapshot
                 # is the env value seen at save time — the key to the
                 # most-recently-set-wins precedence.
                 conn.execute("""

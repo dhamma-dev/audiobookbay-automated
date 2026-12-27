@@ -22,12 +22,12 @@ from .storage import Store
 from .tor import TorManager
 from .wanted import WantedService
 
-log = logging.getLogger("abb.app")
+log = logging.getLogger("skt.app")
 
 
 class Services:
     """Everything the routes and the worker need, wired once. Blueprints get
-    at it via current_app.extensions['abb']."""
+    at it via current_app.extensions['skt']."""
 
     def __init__(self, config: Config):
         # base_config is the env-derived truth; config is the *effective* one
@@ -91,10 +91,10 @@ def create_app(config: Config | None = None, start: bool = True) -> Flask:
     config = config or Config.from_env()
     _setup_logging(config.log_level)
 
-    app = Flask(__name__)  # templates/ and static/ live inside the abb package
+    app = Flask(__name__)  # templates/ and static/ live inside the skt package
 
     # Trust the reverse proxy in front of the app. x_prefix matters for
-    # deployments under a subpath (e.g. YunoHost's /audiobookbay): nginx strips
+    # deployments under a subpath (e.g. YunoHost's /sktorrent): nginx strips
     # the prefix and sends it as X-Forwarded-Prefix, so Flask can rebuild
     # prefixed URLs (static assets, redirects, forms). The app is only
     # reachable through that proxy, which is what makes these headers safe.
@@ -104,7 +104,7 @@ def create_app(config: Config | None = None, start: bool = True) -> Flask:
     init_security(app, config)
 
     services = Services(config)
-    app.extensions["abb"] = services
+    app.extensions["skt"] = services
 
     from .web import actions, admin, api, pages, putio
     app.register_blueprint(pages.bp)
@@ -126,6 +126,9 @@ def create_app(config: Config | None = None, start: bool = True) -> Flask:
             "download_client_label": CLIENT_LABELS.get(client, "Download Client"),
             # Shown app-wide when DOWNLOAD_CLIENT is unset/unknown or missing env.
             "client_config_error": None if services.clients.ok else services.clients.config_error,
+            # Sktorrent is semi-private: a missing account makes every search empty.
+            "skt_config_error": None if services.config.validate_skt()[0]
+                                else services.config.validate_skt()[1],
             # Prompt for auth only when put.io is selected but we have no token.
             "show_putio_banner": is_putio and not putio_authenticated,
             "putio_authenticated": putio_authenticated,
@@ -145,7 +148,7 @@ def create_app(config: Config | None = None, start: bool = True) -> Flask:
             "route_mode": services.outbound.route_mode(),
             # The Settings nav entry follows the same gate as the page itself.
             "is_settings_admin": is_log_admin(current_user_label(), c),
-            "page_title_suffix": "AudiobookBay",
+            "page_title_suffix": "Sktorrent",
         }
 
     for line in config.report():

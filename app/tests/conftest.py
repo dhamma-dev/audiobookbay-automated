@@ -6,8 +6,8 @@ import pytest
 # Tests import the package from the source tree: app/tests -> app on sys.path.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from abb import create_app          # noqa: E402
-from abb.config import Config       # noqa: E402
+from skt import create_app          # noqa: E402
+from skt.config import Config       # noqa: E402
 
 
 def make_config(**overrides) -> Config:
@@ -18,6 +18,8 @@ def make_config(**overrides) -> Config:
         secret_key="test-secret",    # no persisted-key file writes
         tor_autostart=False,
         use_tor=False,
+        skt_username="testuser",
+        skt_password="testpass",
     )
     base.update(overrides)
     return Config(**base)

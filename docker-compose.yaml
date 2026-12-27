@@ -1,9 +1,9 @@
 services:
-  audiobookbay-automated:
-    image: ghcr.io/dhamma-dev/audiobookbay-automated:latest
+  sktorrent-automated:
+    image: ghcr.io/vinglyy/sktorrent-automated:latest
     ports:
       - "5078:5078"
-    container_name: audiobookbay-automated
+    container_name: sktorrent-automated
     # Persists the download log (who added what) and the app's session secret
     # key across restarts. Maps to LOG_DB_PATH's directory below. The v2 image
     # runs as uid 1000 — make this dir writable by it (chown -R 1000:1000).
@@ -21,15 +21,23 @@ services:
       - DL_PORT=${DL_PORT}
       - DL_USERNAME=${DL_USERNAME}
       - DL_PASSWORD=${DL_PASSWORD}
-      - DL_CATEGORY=${DL_CATEGORY}
+      - DL_CATEGORY=${DL_CATEGORY:-Sktorrent-Audiobooks}
       - SAVE_PATH_BASE=${SAVE_PATH_BASE}
       - NAV_LINK_NAME=${NAV_LINK_NAME}
       - NAV_LINK_URL=${NAV_LINK_URL}
-      # AudiobookBay requests are routed through Tor by default. Set USE_TOR=false
-      # to disable, or tune the optional knobs below.
-      # USE_TOR sets the DEFAULT route (Tor vs Direct); each user can toggle in
-      # the UI and renew the Tor circuit. Tor still runs unless TOR_AUTOSTART=false.
-      - USE_TOR=${USE_TOR:-true}
+      # Sktorrent.eu is semi-private: a shared account is required for search.
+      - SKT_USERNAME=${SKT_USERNAME}
+      - SKT_PASSWORD=${SKT_PASSWORD}
+      - SKT_CATEGORY=${SKT_CATEGORY:-24}
+      # Optional cookie override (uid/pass) and tracker list:
+      # - SKT_UID=${SKT_UID}
+      # - SKT_PASS=${SKT_PASS}
+      # - SKT_TRACKERS=${SKT_TRACKERS}
+      # Direct by default: Tor exits rotating on a personal tracker login risks
+      # account bans. USE_TOR sets the DEFAULT route (each user can toggle in
+      # the UI); Tor still starts on demand unless TOR_AUTOSTART=false.
+      - USE_TOR=${USE_TOR:-false}
+      - TOR_AUTOSTART=${TOR_AUTOSTART:-false}
       - TOR_SOCKS_PORT=${TOR_SOCKS_PORT:-9050}
       - TOR_CONTROL_PORT=${TOR_CONTROL_PORT:-9051}
       - TOR_BOOTSTRAP_TIMEOUT=${TOR_BOOTSTRAP_TIMEOUT:-90}
@@ -53,7 +61,7 @@ services:
       - ABS_CACHE_TTL=${ABS_CACHE_TTL:-900}
       - ABS_LOW_KBPS=${ABS_LOW_KBPS:-63}
       # Hardcover wanted list (optional): syncs your "Want to Read" list into a
-      # /wanted dashboard with background ABB pre-searches (no LLM calls).
+      # /wanted dashboard with background SKT pre-searches (no LLM calls).
       # WANTED_AUTO_DOWNLOAD=true additionally auto-sends STRONG M4B matches.
       - HARDCOVER_API_KEY=${HARDCOVER_API_KEY}
       - WANTED_AUTO_DOWNLOAD=${WANTED_AUTO_DOWNLOAD:-false}

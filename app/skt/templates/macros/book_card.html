@@ -50,8 +50,9 @@
     <div class="metadata-grid">
       {{ meta('Size', book.size) }}
       {{ meta('Format', book.format) }}
-      {{ meta('Bitrate', book.bitrate) }}
       {{ meta('Language', book.language) }}
+      {{ meta('Seeds', book.seeds if book.seeds is not none else '?') }}
+      {{ meta('Added', book.pub_date) }}
     </div>
 
     {% if book.keywords %}
@@ -65,7 +66,7 @@
     <div class="book-actions">
       <a href="{{ book.link }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
         <i data-lucide="external-link" aria-hidden="true"></i>
-        View on ABB
+        View on Sktorrent
       </a>
       <button
         type="button"

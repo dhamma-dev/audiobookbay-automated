@@ -18,7 +18,7 @@
     return meta ? meta.content : '';
   }
 
-  // The app may be mounted under a URL prefix (e.g. /audiobookbay behind
+  // The app may be mounted under a URL prefix (e.g. /sktorrent behind
   // YunoHost's reverse proxy). Server-rendered links already carry the prefix;
   // AJAX endpoints need it too.
   function appUrl(path) {
@@ -559,7 +559,7 @@
   function syncHideOwned() {
     const cb = document.querySelector('[data-action="toggle-owned"]');
     let saved = false;
-    try { saved = sessionStorage.getItem('abb.hideOwned') === '1'; } catch (e) { /* ignore */ }
+    try { saved = sessionStorage.getItem('skt.hideOwned') === '1'; } catch (e) { /* ignore */ }
     if (cb) cb.checked = saved || cb.checked;
     applyHideOwned(cb ? cb.checked : false);
   }
@@ -1291,7 +1291,7 @@
       if (renew) renew.disabled = mode !== 'tor';
       // Switching to Direct unblocks a search that was waiting on Tor.
       if (mode === 'direct') clearTorBooting();
-      showToast(mode === 'tor' ? 'Routing AudioBook Bay via Tor.' : 'Routing AudioBook Bay directly.', 'success');
+      showToast(mode === 'tor' ? 'Routing Sktorrent.eu via Tor.' : 'Routing Sktorrent.eu directly.', 'success');
     } catch (err) {
       checkbox.checked = !checkbox.checked; // revert the visual toggle
       showToast(err.message || 'Could not change routing', 'error');
@@ -1371,7 +1371,7 @@
       const renew = document.querySelector('.conn-renew-btn');
       if (renew) renew.disabled = true;
       clearTorBooting();
-      showToast('Searching directly. Your server IP is visible to AudioBook Bay.', 'info');
+      showToast('Searching directly. Your server IP is visible to Sktorrent.eu.', 'info');
     } catch (err) {
       btn.disabled = false;
       showToast(err.message || 'Could not switch to Direct', 'error');
@@ -1453,7 +1453,7 @@
 
     const ownedToggle = e.target.closest('[data-action="toggle-owned"]');
     if (ownedToggle) {
-      try { sessionStorage.setItem('abb.hideOwned', ownedToggle.checked ? '1' : ''); } catch (err) { /* ignore */ }
+      try { sessionStorage.setItem('skt.hideOwned', ownedToggle.checked ? '1' : ''); } catch (err) { /* ignore */ }
       applyHideOwned(ownedToggle.checked);
       return;
     }

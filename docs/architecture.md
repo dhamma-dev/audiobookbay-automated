@@ -7,8 +7,8 @@ How the pieces fit together and how a request flows. Read
 ## Big picture
 
 ```
-Browser ──HTTP──> Flask (abb package) ──scrape (via Tor)──> AudioBook Bay
-                     │  ├── magnet build (via Tor) ──> ABB detail page
+Browser ──HTTP──> Flask (skt package) ──login + scrape (Direct; Tor optional)──> Sktorrent.eu
+                     │  ├── magnet build (from 40-hex info_hash, no fetch) ──> client
                      │  ├── /send ─────────────────> download client (qbit/…/Put.io)
                      │  ├── /api/rank ─────────────> Google Gemini (public metadata only)
                      │  ├── ABS index / ownership ─> Audiobookshelf API (direct, local join)
@@ -23,7 +23,7 @@ Search results are **not** persisted server-side — the client holds them and
 posts back what it needs (this is why the ranking/ownership endpoints receive
 result metadata rather than looking it up).
 
-## Backend layout (`app/abb/`)
+## Backend layout (`app/skt/`)
 
 Everything is wired by the **app factory** (`factory.py`): `create_app()`
 builds a `Config`, constructs the `Services` container, registers blueprints,
@@ -34,17 +34,21 @@ with no side effects.
 
 One module per subsystem; each service class owns its own state and locks:
 
-- **`config.py`** — `Config.from_env()`: every env var (v1 names/defaults
-  preserved), `validate_client()` (a bad DOWNLOAD_CLIENT fails loudly at boot
-  and in-app), `report()` (startup summary, secrets masked).
+- **`config.py`** — `Config.from_env()`: every env var, `validate_skt()` (a
+  missing shared tracker account fails loudly at boot and in-app),
+  `validate_client()` (a bad DOWNLOAD_CLIENT fails loudly too), `report()`
+  (startup summary, secrets masked).
 - **`tor.py` / `outbound.py`** — `TorManager` launches/bootstraps tor in the
   background and renews circuits via the control port; `Outbound` holds the
   direct + Tor `requests` sessions and resolves the per-request route
-  (`session['route_mode']`, else the `USE_TOR` default).
-- **`scraper.py`** — `parse_search_page` (pure: HTML → book dicts, tested with
-  fixtures); `Scraper.search` (page 1 first, pages 2..N concurrently, `None` =
-  mirror unreachable vs `[]` = no results); `extract_magnet_link` (Info Hash +
-  trackers → magnet).
+  (`session['route_mode']`, else the `USE_TOR` default, `false` for SKT).
+- **`scraper.py`** — shared-account login to `torrent/login.php` with cached
+  `uid`/`pass` cookies + re-login on expiry; `parse_search_page` (pure: v2
+  card HTML → book dicts, tested with a real logged-in fixture);
+  `Scraper.search` (0-based page 0 first, pages 1..N concurrently, diacritics
+  folded in the query, `None` = tracker unreachable vs `[]` = no results);
+  `extract_magnet_link` (40-hex `details.php?id` info_hash + `SKT_TRACKERS` →
+  magnet; no cookie-protected `.torrent` fetch).
 - **`storage.py`** — `Store`: the `downloads` and `wanted` tables (v1 schema,
   additive self-migration), WAL + busy-timeout, in-memory wanted fallback when
   the log is disabled.
@@ -82,21 +86,22 @@ One module per subsystem; each service class owns its own state and locks:
 ## Request lifecycles
 
 ### Search (`POST /`, or shareable `GET /?q=…`)
-1. `Scraper.search(query)` scrapes ABB (through Tor unless the user chose
-   Direct). Page 1 is fetched first; pages 2..N are fetched **concurrently**
-   (results keep page order, first empty page ends the run), every fetch
-   bounded by `REQUEST_TIMEOUT` (default 45s).
+1. `Scraper.search(query)` logs in with the shared SKT account if needed and
+   scrapes `torrents_v2.php?category=24` (Direct unless the user opted into Tor).
+   Page 0 is fetched first; pages 1..N are fetched **concurrently** (results
+   keep page order, first empty page ends the run), every fetch bounded by
+   `REQUEST_TIMEOUT` (default 45s).
 2. Results are sorted (preferred-language and M4B float to the top), each gets
    a stable integer `id`.
 3. `AbsLibrary.annotate_matches(books)` adds `book['library_match']` for
    confidently owned results (deterministic pass).
 4. `search.html` renders a card per result, plus a slim JSON payload
    (`#search-results-data`) the client reuses for smart sort and ownership
-   polling. With `COVER_PROXY=true`, ABB-hosted cover URLs are rewritten to
+   polling. With `COVER_PROXY=true`, SKT-hosted cover URLs are rewritten to
    `/covers?u=…` so the *browser* never touches the mirror either.
 
 ### Send (`POST /send`)
-JSON `{link, title}` → ABB-host check (SSRF guard) → `extract_magnet_link` →
+JSON `{link, title}` → SKT-host check (SSRF guard) → `extract_magnet_link` →
 `ClientRegistry.add` → `Store.record_download`. Errors return JSON messages;
 the log records success and failure. `/send/batch` does the same per item
 under one `batch_id`.
@@ -119,8 +124,8 @@ rankings cached for `RANK_CACHE_TTL`) asks Gemini for:
   used for the local ownership join (see the matching doc).
 
 Privacy: only `RANK_FIELDS` (`title, format, bitrate, language, size,
-keywords`) are ever sent. The feature is invisible unless `GEMINI_API_KEY` is
-set.
+keywords, seeds`) are ever sent. The feature is invisible unless `GEMINI_API_KEY`
+is set.
 
 **Speculative prefetch.** Because the call takes a few seconds, a per-browser
 setting ("Prepare automatically", persisted via `/settings/prefetch` →
@@ -143,8 +148,8 @@ Defense-in-depth behind the Authentik proxy (which remains the actual gate):
 - **Headers** — CSP (`script-src 'self'` — hence vendored icons), `nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`. Cookies are
   `HttpOnly` + `SameSite=Lax` (+ `Secure` with `COOKIE_SECURE=true`).
-- **SSRF guards** — `/send` only fetches ABB-host links; `/covers` only
-  proxies ABB-hosted images.
+- **SSRF guards** — `/send` only accepts links on the configured SKT host;
+  `/covers` only proxies `sktorrent.eu` / `cdn.sktorrent.eu` images.
 - **put.io OAuth** — `state` parameter verified in the callback; logout is a
   POST.
 
@@ -155,14 +160,14 @@ feature-tier keys — `config.FEATURE_SETTINGS`: Gemini, ABS, Hardcover, the
 wanted toggles — without a redeploy. Overrides live in the `settings` table;
 precedence is **most-recently-set-wins**, made deterministic by snapshotting
 the env value at save time: if the env var changed since, env wins and the
-override shows as "superseded" (`abb/settings.py`). Saving calls
+override shows as "superseded" (`skt/settings.py`). Saving calls
 `Services.reload_settings()`, which recomputes the effective config and
 rebuilds the rank/library/wanted services (the retired wanted worker exits at
 its next tick). Deployment plumbing (client creds, Tor, LOG_*, PORT) is
 deliberately env-only, secrets are write-only in the UI, and `LOG_ADMIN_USERS`
 cannot be edited from the page it gates.
 
-## Frontend model (`app/abb/static/js/app.js`)
+## Frontend model (`app/skt/static/js/app.js`)
 
 One IIFE. Global event delegation: a single `click`/`change`/`submit` listener
 matches `e.target.closest('[data-action="…"]')` and dispatches. To add an

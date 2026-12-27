@@ -10,7 +10,7 @@ from .. import matching
 from ..smart_sort import sanitize_results
 from . import svc
 
-log = logging.getLogger("abb.api")
+log = logging.getLogger("skt.api")
 
 bp = Blueprint("api", __name__)
 
@@ -67,7 +67,7 @@ def api_ownership():
         if rid is None:
             continue
         # Without a canonical author (page not smart-sorted), split it out of
-        # the raw ABB title so the matcher can author-gate, mirroring the
+        # the raw SKT title so the matcher can author-gate, mirroring the
         # initial pass.
         if not it.get("author") and not it.get("series"):
             title, author = matching.split_title_author(it.get("title", ""))

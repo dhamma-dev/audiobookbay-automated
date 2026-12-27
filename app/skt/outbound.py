@@ -2,7 +2,7 @@
 
 Keeps a plain (Direct) session and, when Tor is up, a Tor-proxied one, and
 picks between them per request based on the browser's saved route choice
-(session['route_mode']) or the USE_TOR default. Only AudiobookBay traffic ever
+(session['route_mode']) or the USE_TOR default. Only Sktorrent traffic ever
 uses these sessions — Gemini, ABS, Hardcover, and the download client always
 go direct via plain `requests` (that privacy boundary is deliberate).
 """
@@ -14,7 +14,7 @@ import logging
 import requests
 from flask import has_request_context, session as flask_session
 
-log = logging.getLogger("abb.outbound")
+log = logging.getLogger("skt.outbound")
 
 
 class Outbound:
@@ -56,7 +56,7 @@ class Outbound:
         return mode
 
     def scrape_session(self):
-        """The requests session to use for AudiobookBay, per the active route."""
+        """The requests session to use for Sktorrent, per the active route."""
         if self.route_mode() == "tor" and self._tor_session is not None:
             return self._tor_session
         return self.direct_session

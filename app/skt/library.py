@@ -19,7 +19,7 @@ import requests
 
 from . import matching
 
-log = logging.getLogger("abb.library")
+log = logging.getLogger("skt.library")
 
 _FRAGMENTED_TRACKS = 8  # >= this many files reads as a per-chapter MP3 rip
 
@@ -127,7 +127,7 @@ class AbsLibrary:
         return " · ".join(reasons) or None
 
     def is_upgrade_result(self, book, item):
-        """Would this ABB result be a quality upgrade over the owned copy?
+        """Would this SKT result be a quality upgrade over the owned copy?
         True only when the owned copy is flagged AND the result is M4B AND its
         stated bitrate (when stated) isn't worse than what we already have."""
         if not item or not self.quality_flag(item):
@@ -182,9 +182,9 @@ class AbsLibrary:
             for book in books:
                 raw = book.get("title", "")
                 title, author = matching.split_title_author(raw)
-                abb = {"raw": raw, "title": title, "author": author,
+                skt = {"raw": raw, "title": title, "author": author,
                        "language": book.get("language", "")}
-                tier, _score, item, _ = matching.best_match(abb, index)
+                tier, _score, item, _ = matching.best_match(skt, index)
                 if tier == matching.STRONG and item:
                     match = {"title": item["title"], "author": item["author"]}
                     # Owned, but this result would improve on a below-par copy:
@@ -243,9 +243,9 @@ class AbsLibrary:
             hit = self.owned_seqs_for(series, owned_series).get(norm_seq(seq))
             if hit is not None:
                 return hit
-        abb = {"raw": c.get("title", ""), "title": c.get("title", ""),
+        skt = {"raw": c.get("title", ""), "title": c.get("title", ""),
                "author": c.get("author", ""), "language": c.get("language", "")}
-        tier, _s, item, _r = matching.best_match(abb, index)
+        tier, _s, item, _r = matching.best_match(skt, index)
         return item if tier == matching.STRONG else None
 
     def resolve_ownership(self, ranking, index, results=None):

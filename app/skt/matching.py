@@ -35,10 +35,13 @@ STRONG, MAYBE, NONE = "STRONG", "MAYBE", "NONE"
 
 # Words that carry no identifying signal for an audiobook title.
 _STOPWORDS = {"the", "a", "an", "and", "of", "to", "in"}
-# Edition / format noise stripped before comparison.
+# Edition / format noise stripped before comparison (including Czech/Slovak
+# upload tags common on Sktorrent.eu).
 _NOISE_RE = re.compile(
     r"\b(unabridged|abridged|audiobook|audio\s?book|m4b|mp3|complete|collection|"
-    r"bundle|omnibus|box\s?set|boxset|read\s?by|narrated\s?by)\b",
+    r"bundle|omnibus|box\s?set|boxset|read\s?by|narrated\s?by|"
+    r"nekompletni|nekompletní|amatersky|amatérsky|nacteno|načteno|"
+    r"stitky|štítky|premiéra|premiera)\b",
     re.IGNORECASE,
 )
 
@@ -69,7 +72,7 @@ def _seq(a, b):
 
 def token_set_ratio(a, b):
     """rapidfuzz-style token_set_ratio using only stdlib difflib. Order- and
-    extra-word-tolerant, which matters because ABB titles carry series/edition
+    extra-word-tolerant, which matters because SKT titles carry series/edition
     cruft the ABS title doesn't."""
     A, B = tokens(a), tokens(b)
     if not A or not B:
@@ -144,27 +147,51 @@ def parse_series(raw):
     return name, number
 
 
-def _series_match(abb_raw, abs_series):
+def _series_match(skt_raw, abs_series):
     """abs_series is a list of (name, sequence) tuples from Audiobookshelf."""
-    _, abb_num = parse_series(abb_raw)
-    if abb_num is None or not abs_series:
+    _, skt_num = parse_series(skt_raw)
+    if skt_num is None or not abs_series:
         return False
     for name, seq in abs_series:
-        if seq and str(seq).rstrip("0").rstrip(".") == str(abb_num).rstrip("0").rstrip("."):
+        if seq and str(seq).rstrip("0").rstrip(".") == str(skt_num).rstrip("0").rstrip("."):
             return True
     return False
 
 
+# CZ/SK prepositions that rarely start a personal name, used to keep
+# author-first detection from mistaking a title for an author.
+_NAME_STOPWORDS = {"o", "a", "v", "na", "ze", "z", "s", "u", "do", "od", "za", "i", "the", "and"}
+
+
+def _looks_like_person_name(head):
+    """Conservative check for the author-first CZ/SK uploads on Sktorrent
+    ('Andrzej Sapkowski - Sága o Zaklínači 9 - ...')."""
+    words = head.strip().split()
+    if not 2 <= len(words) <= 4:
+        return False
+    if any(not w.isalpha() or w.lower() in _NAME_STOPWORDS for w in words):
+        return False
+    return all(w[0].isupper() for w in words)
+
+
 def split_title_author(raw):
-    """ABB titles are usually 'Title - Author' or 'Title by Author'. Returns
-    (title, author); author is '' when no delimiter is found. Guards against
-    splitting on a hyphen inside the title by only accepting a short tail."""
+    """SKT titles are usually 'Author - Title' (CZ/SK) or 'Title - Author' /
+    'Title by Author' (ENG). Returns (title, author); author is '' when no
+    delimiter is found. Guards against splitting on a hyphen inside the title
+    by only accepting a short tail, or a capitalized name before an earlier
+    delimiter (CZ/SK author-first uploads)."""
+    raw = (raw or "").strip()
+    # Author-first: "Andrzej Sapkowski - Sága o Zaklínači 9 - Rozcestí krkavců".
+    for sep in (" - ", " – "):
+        pos = raw.find(sep)
+        if pos > 0 and _looks_like_person_name(raw[:pos]):
+            return raw[pos + len(sep):].strip(), raw[:pos].strip()
     for sep in (" - ", " – ", " by "):
         if sep in raw:
             head, tail = raw.rsplit(sep, 1)
             if 1 <= len(tail.split()) <= 5:
                 return head.strip(), tail.strip()
-    return raw.strip(), ""
+    return raw, ""
 
 
 # --- Ownership guards --------------------------------------------------------
@@ -174,8 +201,13 @@ def split_title_author(raw):
 _LANGS = (r"(spanish|espanol|español|french|francais|français|german|deutsch|"
           r"italian|italiano|portuguese|portugues|brazilian|russian|japanese|chinese|"
           r"mandarin|cantonese|korean|hindi|dutch|nederlands|polish|swedish|norwegian|"
-          r"danish|finnish|czech|turkish|arabic|hebrew|greek|latin|vietnamese|thai|"
-          r"indonesian|tagalog|ukrainian|romanian|hungarian|catalan)")
+          r"danish|finnish|czech|slovak|slovencina|slovenčina|turkish|arabic|hebrew|"
+          r"greek|latin|vietnamese|thai|indonesian|tagalog|ukrainian|romanian|"
+          r"hungarian|catalan)")
+# Sktorrent's catalogue is Czech/Slovak-first. When the ABS item has no
+# language recorded, assume those local editions could be the owned copy;
+# other languages still demote a STRONG match.
+LOCAL_LANGUAGES = frozenset({"czech", "slovak"})
 # A language named inside brackets/parens ("[Spanish Edition]", "(Hindi Edition)")
 # or as an explicit "<language> edition/version/translation" marker.
 _LANG_BRACKET_RE = re.compile(r"[\[(][^\])]*\b" + _LANGS + r"\b[^\])]*[\])]", re.IGNORECASE)
@@ -192,8 +224,9 @@ _BUNDLE_WORDS_RE = re.compile(
 
 def foreign_edition(raw, language=None):
     """Return the language name when a result is a non-English edition -- from a
-    scraped Language field or an explicit title marker -- else None. Owning the
-    English audiobook doesn't mean you own the Spanish or Hindi one."""
+    scraped Language field (CZ/SK flag on SKT) or an explicit title marker --
+    else None. Owning the English audiobook doesn't mean you own the Spanish
+    or Hindi one."""
     if language:
         norm = language.strip().lower()
         if norm and norm not in ("english", "en", "eng", "unknown"):
@@ -213,22 +246,22 @@ def is_multi_volume(raw):
     return bool(_RANGE_RE.search(raw) or _HASH_RANGE_RE.search(raw) or _BUNDLE_WORDS_RE.search(raw))
 
 
-def score_pair(abb, item):
-    """Score one ABB result against one ABS item. `abb` and `item` are dicts.
+def score_pair(skt, item):
+    """Score one SKT result against one ABS item. `skt` and `item` are dicts.
 
-    abb:  {title, author, asin?, isbn?, raw?, language?}
+    skt:  {title, author, asin?, isbn?, raw?, language?}
     item: {title, author, series:[(name,seq)], asin?, isbn?, language?}
 
     Returns (tier, score, reason).
     """
-    # 1) Hard identifier match -- certain when we have it (rare on ABB).
+    # 1) Hard identifier match -- certain when we have it (rare on SKT).
     for key in ("asin", "isbn"):
-        av, iv = (abb.get(key) or "").strip().lower(), (item.get(key) or "").strip().lower()
+        av, iv = (skt.get(key) or "").strip().lower(), (item.get(key) or "").strip().lower()
         if av and iv and av == iv:
             return STRONG, 1.0, f"{key.upper()} exact match"
 
-    title_sim = token_set_ratio(abb.get("title", ""), item.get("title", ""))
-    author_sim = author_similarity(abb.get("author"), item.get("author"))
+    title_sim = token_set_ratio(skt.get("title", ""), item.get("title", ""))
+    author_sim = author_similarity(skt.get("author"), item.get("author"))
 
     score = title_sim
     reason_bits = [f"title {title_sim:.2f}"]
@@ -245,7 +278,7 @@ def score_pair(abb, item):
         author_ok = True
         reason_bits.append(f"author {author_sim:.2f}")
 
-    if _series_match(abb.get("raw") or abb.get("title", ""), item.get("series")):
+    if _series_match(skt.get("raw") or skt.get("title", ""), item.get("series")):
         score = min(1.0, score + SERIES_BONUS)
         reason_bits.append("series+# match")
 
@@ -262,12 +295,18 @@ def score_pair(abb, item):
     # edition (unless the owned item is that same language) or a bundle/range
     # matched against a single owned volume is not "this item you own".
     if tier == STRONG:
-        abb_raw = abb.get("raw") or abb.get("title", "")
-        lang = foreign_edition(abb_raw, abb.get("language"))
-        if lang and foreign_edition(item.get("title", ""), item.get("language")) != lang:
+        skt_raw = skt.get("raw") or skt.get("title", "")
+        lang = foreign_edition(skt_raw, skt.get("language"))
+        if lang:
+            lang = lang.lower()
+        abs_lang_raw = (item.get("language") or "").strip().lower()
+        abs_marker = foreign_edition(item.get("title", ""), abs_lang_raw)
+        abs_lang = (abs_marker.lower() if abs_marker
+                    else ("english" if abs_lang_raw in ("english", "en", "eng") else ""))
+        if lang and abs_lang != lang and (abs_lang or lang not in LOCAL_LANGUAGES):
             tier = MAYBE
-            reason_bits.append(f"{lang} edition -> not the owned copy")
-        elif is_multi_volume(abb_raw) and not is_multi_volume(item.get("title", "")):
+            reason_bits.append(f"{lang.title()} edition -> not the owned copy")
+        elif is_multi_volume(skt_raw) and not is_multi_volume(item.get("title", "")):
             tier = MAYBE
             reason_bits.append("bundle/range vs single volume -> not this item")
 
@@ -277,20 +316,20 @@ def score_pair(abb, item):
 _TIER_RANK = {NONE: 0, MAYBE: 1, STRONG: 2}
 
 
-def best_match(abb, items):
+def best_match(skt, items):
     """Return (tier, score, item, reason) for the best-scoring ABS item, or
     (NONE, 0, None, "") when the library is empty. Ranks by tier first, then
     score, so a confirmed MAYBE beats a higher-scoring rejected candidate."""
     best = (NONE, 0.0, None, "no candidates")
     for item in items:
-        tier, score, reason = score_pair(abb, item)
+        tier, score, reason = score_pair(skt, item)
         cand = (tier, score, item, reason)
         if (_TIER_RANK[tier], score) > (_TIER_RANK[best[0]], best[1]):
             best = cand
     return best
 
 
-def candidates(abb, items, k=3):
+def candidates(skt, items, k=3):
     """Top-k scored library items for a result, best first, regardless of tier.
 
     This is the cheap 'blocker': it narrows the whole library to a short list a
@@ -299,7 +338,7 @@ def candidates(abb, items, k=3):
     full library out to do that. Each entry is {item, tier, score, reason}."""
     scored = []
     for item in items:
-        tier, score, reason = score_pair(abb, item)
+        tier, score, reason = score_pair(skt, item)
         scored.append({"item": item, "tier": tier, "score": score, "reason": reason})
     scored.sort(key=lambda c: (_TIER_RANK[c["tier"]], c["score"]), reverse=True)
     return scored[:k]

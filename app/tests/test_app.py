@@ -4,7 +4,7 @@ their flags say."""
 
 import json
 
-from abb import create_app
+from skt import create_app
 from tests.conftest import make_config
 
 
@@ -35,14 +35,14 @@ def test_healthz(client):
     assert r.get_json()["status"] == "ok"
 
 
-def test_send_rejects_non_abb_links(client):
+def test_send_rejects_non_skt_links(client):
     r = client.post("/send", json={"link": "https://evil.example/x", "title": "T"})
     assert r.status_code == 400
-    assert "AudiobookBay" in r.get_json()["message"]
+    assert "Sktorrent" in r.get_json()["message"]
 
 
 def test_send_reports_missing_client_config(client):
-    r = client.post("/send", json={"link": "https://audiobookbay.lu/abss/x/", "title": "T"})
+    r = client.post("/send", json={"link": "https://sktorrent.eu/torrent/details.php?id=11f6ad8ec52a2984abaafd7c3b516503785c2072", "title": "T"})
     assert r.status_code == 503
     assert "DOWNLOAD_CLIENT" in r.get_json()["message"]
 
@@ -90,12 +90,12 @@ def test_covers_proxy_disabled_and_allowlisted():
     app = create_app(make_config(cover_proxy=True), start=False)
     app.config.update(TESTING=True)
     c = app.test_client()
-    # Non-ABB hosts are refused — this must never be an open proxy.
+    # Non-SKT hosts are refused — this must never be an open proxy.
     assert c.get("/covers?u=https://evil.example/a.jpg").status_code == 403
 
     plain = create_app(make_config(), start=False)
     plain.config.update(TESTING=True)
-    assert plain.test_client().get("/covers?u=https://audiobookbay.lu/x.jpg").status_code == 404
+    assert plain.test_client().get("/covers?u=https://sktorrent.eu/x.jpg").status_code == 404
 
 
 def test_search_get_deeplink_renders_unsearched_without_scrape(client):
@@ -116,17 +116,17 @@ def test_wanted_page_renders_rows(tmp_path):
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    store = app.extensions["abb"].store
+    store = app.extensions["skt"].store
     store.init()
     store.wanted_upsert({
         "hc_id": 1, "title": "Dune", "author": "Frank Herbert", "slug": "dune",
-        "status": "found", "best_link": "https://audiobookbay.lu/abss/dune/",
+        "status": "found", "best_link": "https://sktorrent.eu/torrent/details.php?id=9dc0593cda2fafb505c76eeec65dd0640264f669",
         "best_title": "Dune - Frank Herbert", "best_meta": "M4B · 128 Kbps",
         "verdict": "Exact match; M4B preferred.",
         "candidates": json.dumps([
-            {"title": "Dune - Frank Herbert", "link": "https://audiobookbay.lu/abss/dune/",
+            {"title": "Dune - Frank Herbert", "link": "https://sktorrent.eu/torrent/details.php?id=9dc0593cda2fafb505c76eeec65dd0640264f669",
              "format": "M4B", "is_m4b": True},
-            {"title": "Dune (abridged)", "link": "https://audiobookbay.lu/abss/dune2/",
+            {"title": "Dune (abridged)", "link": "https://sktorrent.eu/torrent/details.php?id=b7637ba482bcd7cef2f5df42912b7bea92d6cf23",
              "format": "MP3", "note": "abridged", "is_m4b": False},
         ])})
     store.wanted_upsert({"hc_id": 2, "title": "Elantris", "author": "Brandon Sanderson",
@@ -145,9 +145,9 @@ def test_log_page_renders_entries(tmp_path):
                       log_admin_users=frozenset({"admin"}))
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    store = app.extensions["abb"].store
+    store = app.extensions["skt"].store
     store.init()
-    store.record_download("alice", "Some Book", "https://audiobookbay.lu/abss/x/",
+    store.record_download("alice", "Some Book", "https://sktorrent.eu/torrent/details.php?id=11f6ad8ec52a2984abaafd7c3b516503785c2072",
                           "h", "ok", route="tor")
 
     c = app.test_client()
@@ -163,15 +163,15 @@ def test_search_post_renders_result_cards(client):
     """The core flow with the scraper stubbed: cards, M4B ribbon/sort, stable
     ids, and the slim rank payload all come out of a POSTed search."""
     fake = [
-        {"title": "Plain MP3 - Author", "link": "https://audiobookbay.lu/abss/a/",
-         "cover": "https://audiobookbay.lu/c/a.jpg", "size": "500 MB", "format": "MP3",
+        {"title": "Plain MP3 - Author", "link": "https://sktorrent.eu/torrent/details.php?id=86f7e437faa5a7fce15d1ddcb9eaeaea377667b8",
+         "cover": "https://sktorrent.eu/c/a.jpg", "size": "500 MB", "format": "MP3",
          "bitrate": "64 Kbps", "language": "English", "keywords": ["fantasy"],
          "is_m4b": False},
-        {"title": "Nice M4B - Author", "link": "https://audiobookbay.lu/abss/b/",
-         "cover": "https://audiobookbay.lu/c/b.jpg", "size": "1 GB", "format": "M4B",
+        {"title": "Nice M4B - Author", "link": "https://sktorrent.eu/torrent/details.php?id=e9d71f5ee7c92d6dc9e92ffdad17b8bd49418f98",
+         "cover": "https://sktorrent.eu/c/b.jpg", "size": "1 GB", "format": "M4B",
          "bitrate": "128 Kbps", "language": "English", "keywords": [], "is_m4b": True},
     ]
-    svc = client.application.extensions["abb"]
+    svc = client.application.extensions["skt"]
     svc.scraper.search = lambda q, max_pages=5, sess=None: [dict(b) for b in fake]
 
     page = client.get("/")
@@ -192,7 +192,7 @@ def test_wanted_page_shelves_and_skip_flow(tmp_path):
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    store = app.extensions["abb"].store
+    store = app.extensions["skt"].store
     store.init()
     store.wanted_upsert({"hc_id": 1, "title": "Queued Book", "author": "A",
                          "status": "wanted"})
@@ -226,7 +226,7 @@ def test_manual_recheck_routes_through_autodownload(tmp_path):
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     svc.store.init()
     svc.store.wanted_upsert({"hc_id": 1, "title": "Dune", "status": "wanted"})
 
@@ -244,7 +244,7 @@ def test_wanted_add_endpoint_owned_and_queued(tmp_path):
     cfg = make_config(log_db_path=str(tmp_path / "w.db"), hardcover_api_key="k")
     app = create_app(cfg, start=False)
     app.config.update(TESTING=True)
-    svc = app.extensions["abb"]
+    svc = app.extensions["skt"]
     svc.store.init()
     svc.library.enabled = True
     svc.library.owns = lambda title, author: title == "Owned Book"

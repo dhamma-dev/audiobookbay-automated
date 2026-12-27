@@ -3,7 +3,7 @@
 Gated like /log: LOG_ADMIN_USERS when set, otherwise everyone (family-trust
 model — the Authentik proxy is the actual gate). Deployment plumbing
 (DOWNLOAD_CLIENT, DL_*, Tor, LOG_*) is deliberately absent; see
-config.FEATURE_SETTINGS for the editable set and abb/settings.py for the
+config.FEATURE_SETTINGS for the editable set and skt/settings.py for the
 most-recently-set-wins precedence. Secrets are write-only: the page shows
 set/not-set and accepts a replacement, but never echoes a stored value.
 """

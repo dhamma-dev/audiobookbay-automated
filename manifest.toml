@@ -2,12 +2,12 @@
 
 packaging_format = 2
 
-id = "audiobookbay-automated"
-name = "AudiobookBay Automated"
-description.en = "Search AudioBook Bay and send audiobooks to your download client"
-description.fr = "Recherchez des livres audio sur AudioBook Bay et envoyez-les à votre client de téléchargement"
+id = "sktorrent-automated"
+name = "Sktorrent Automated"
+description.en = "Search Sktorrent.eu's spoken-word (audiobook) catalogue and send torrents to your download client"
+description.fr = "Recherchez les livres audio sur Sktorrent.eu et envoyez les torrents à votre client de téléchargement"
 
-version = "2.0.0~ynh2"
+version = "2.0.0~ynh1"
 
 maintainers = []
 
@@ -15,7 +15,7 @@ maintainers = []
 # No license file exists in the upstream repository as of this packaging.
 # Replace with the project's real SPDX identifier if a license is added.
 license = "NONE"
-code = "https://github.com/vinglyy/audiobookbay-automated"
+code = "https://github.com/vinglyy/sktorrent-automated_ynh"
 
 [integration]
 yunohost = ">= 12.1.40"
@@ -34,13 +34,26 @@ ram.runtime = "200M"
 
     [install.path]
     type = "path"
-    default = "/audiobookbay"
+    default = "/sktorrent"
 
     [install.init_main_permission]
     type = "group"
     default = "visitors"
     help.en = "Choose who may use the app. You can change this later in the YunoHost admin UI."
     help.fr = "Choisissez qui peut utiliser l'application. Vous pourrez modifier ceci plus tard dans l'interface d'administration de YunoHost."
+
+    # Sktorrent.eu is semi-private: anonymous searches return no results, so a
+    # single shared tracker account is needed. Secrets are plain strings (not
+    # `type = "password"`) because of the YunoHost hidden-password injection
+    # bug; YunoHost still redacts them in operation logs by name/value.
+    [install.skt_username]
+    ask.en = "Sktorrent.eu account username (shared by all app users)"
+    help.en = "Sktorrent requires login to show search results. Use a dedicated account rather than your personal one if possible."
+    type = "string"
+
+    [install.skt_password]
+    ask.en = "Sktorrent.eu account password"
+    type = "string"
 
     [install.download_client]
     ask.en = "Which download client should receive the audiobooks?"
@@ -88,7 +101,7 @@ ram.runtime = "200M"
     # un-normalized, and a password question hidden by `visible` (or left
     # blank) has no value, so the install dies with "expected str, bytes or
     # os.PathLike object, not NoneType" before the script starts. Strings are
-    # exported as settings ("None" when hidden, which abb_normalize_answers()
+    # exported as settings ("None" when hidden, which skt_normalize_answers()
     # blanks out). YunoHost still redacts them in operation logs because their
     # names contain password/secret/token and the values are long enough
     # (see _make_environment_for_app_script); the manifest schema has no
@@ -111,7 +124,7 @@ ram.runtime = "200M"
     ask.en = "Download client category/label"
     type = "string"
     optional = true
-    default = "Audiobookbay-Audiobooks"
+    default = "Sktorrent-Audiobooks"
     visible = "download_client != 'putio'"
 
     [install.save_path_base]
@@ -148,10 +161,10 @@ ram.runtime = "200M"
     visible = "download_client == 'putio'"
 
     [install.use_tor]
-    ask.en = "Route AudioBook Bay requests through Tor by default?"
-    help.en = "Each visitor can still toggle Tor/Direct in the app. Tor must be installed (it is pulled in automatically)."
+    ask.en = "Route Sktorrent.eu requests through Tor by default?"
+    help.en = "Off by default: changing Tor exit IPs while logged into a personal tracker account can trigger account bans. Each visitor can still toggle Tor/Direct in the app."
     type = "boolean"
-    default = true
+    default = false
 
     [install.log_admin_users]
     ask.en = "Users who can see the download log and settings (comma-separated)"

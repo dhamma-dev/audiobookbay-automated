@@ -13,7 +13,7 @@ from flask import Blueprint, jsonify, redirect, request, session, url_for
 
 from . import svc
 
-log = logging.getLogger("abb.putio")
+log = logging.getLogger("skt.putio")
 
 bp = Blueprint("putio", __name__)
 

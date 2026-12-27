@@ -17,7 +17,7 @@ Workflow, testing, and deploy details. The essentials are in
   pinned `requirements-dev.txt`) and `node --check` on the client JS; no image
   is built, let alone pushed, unless it's green.
 - The build job produces a **multi-arch** (amd64+arm64) image and pushes to
-  GHCR: `ghcr.io/dhamma-dev/audiobookbay-automated`.
+  GHCR: `ghcr.io/vinglyy/sktorrent-automated`.
 - Tagging: every build gets `:<branch-slug>` (e.g. `:dev`). **Only `main` also
   moves `:latest`.** PRs build for validation but don't push.
 - Consequence: `docker-compose.yaml` pins `:latest` (= `main`). To run/test
@@ -26,20 +26,21 @@ Workflow, testing, and deploy details. The essentials are in
 ## Running
 
 - **Docker (normal):** `docker compose up -d` → `http://<host>:5078`. The image
-  bundles `tor`; the app launches and manages the tor process itself. The
-  container runs as **uid 1000** and reports health via `/healthz`.
+  bundles `tor` for opt-in routing; the app launches and manages the tor
+  process itself when enabled. The container runs as **uid 1000** and reports
+  health via `/healthz`.
 - **Local:** `cd app && python main.py` (waitress on port 5078; `PORT=5178` to
-  move it). Needs a reachable tor for ABB search unless the user switches to
-  Direct in the UI. A local `app/.venv/` exists.
+  move it). Needs `SKT_USERNAME` + `SKT_PASSWORD` (or `SKT_UID` + `SKT_PASS`)
+  for search; Tor is off by default. A local `app/.venv/` exists.
 - **Run a script inside the live container** (e.g. the matcher spike), which
   reuses the app's Tor and `.env`:
-  `docker compose exec audiobookbay-automated python abs_match_spike.py --selftest`
+  `docker compose exec sktorrent-automated python abs_match_spike.py --selftest`
 
 ## Testing
 
 ```bash
 cd app && python -m pytest -q          # the suite CI runs (needs requirements-dev.txt)
-node --check app/abb/static/js/app.js  # and icons.js if you touched it
+node --check app/skt/static/js/app.js  # and icons.js if you touched it
 python3 app/abs_match_spike.py --selftest   # matcher eval CLI, offline mode
 ```
 
@@ -50,19 +51,20 @@ route smoke tests through Flask's test client with `create_app(start=False)`
 the image otherwise.
 
 For ad-hoc exploration of matcher behavior against a real library, the spike
-CLI (`abs_match_spike.py`) does live runs; it imports `abb.matching` only.
+CLI (`abs_match_spike.py`) does live runs; it imports `skt.matching` only.
 
-When a change is behavioral against external services (ABB markup, download
+When a change is behavioral against external services (SKT markup, download
 clients, Hardcover), say so and confirm it live rather than claiming it works
 from tests alone.
 
 ## Configuration
 
 All config is env vars, parsed once by `Config.from_env()` in
-`app/abb/config.py` — that file is the authoritative list, the README the
+`app/skt/config.py` — that file is the authoritative list, the README the
 narrative version, and [`.env.example`](../.env.example) the copy-paste one.
-Broad groups: download client (`DOWNLOAD_CLIENT` + its `DL_*`/`PUTIO_*`), Tor
-(`USE_TOR`, `TOR_*`), smart sort (`GEMINI_API_KEY`, `RANK_MODEL`), download
+Broad groups: shared SKT account (`SKT_USERNAME`, `SKT_PASSWORD` or `SKT_UID`,
+`SKT_PASS`; plus `SKT_CATEGORY`, `SKT_TRACKERS`, `SKT_BASE_URL`), download client
+(`DOWNLOAD_CLIENT` + its `DL_*`/`PUTIO_*`), Tor (`USE_TOR`, `TOR_*`), smart sort (`GEMINI_API_KEY`, `RANK_MODEL`), download
 log (`LOG_DB_PATH`, `LOG_ADMIN_USERS`), ABS matching (`ABS_*`), wanted list
 (`HARDCOVER_API_KEY`, `WANTED_*`), server (`FLASK_SECRET_KEY`, `LOG_LEVEL`,
 `COOKIE_SECURE`, `COVER_PROXY`, `PORT`).
@@ -77,7 +79,7 @@ the auto-generated `secret_key` file. Nothing else is persisted.
 - JS: one IIFE, `data-action` delegation, no dependencies added lightly
   (runtime deps: Flask, waitress, requests[socks], bs4, the three
   torrent-client libs, python-dotenv, google-genai — all pinned).
-  `abb/matching.py` is deliberately stdlib-only. **No CDN scripts** — the CSP
+  `skt/matching.py` is deliberately stdlib-only. **No CDN scripts** — the CSP
   enforces `script-src 'self'`; icons are a vendored sprite.
 - CSS: `tokens.css` variables only; reuse existing card/badge/button/series
   classes.

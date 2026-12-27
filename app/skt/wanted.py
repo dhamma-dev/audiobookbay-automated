@@ -1,4 +1,4 @@
-"""Hardcover wanted list: sync "Want to Read", background-search ABB, rate the
+"""Hardcover wanted list: sync "Want to Read", background-search SKT, rate the
 results once, and (optionally) auto-download.
 
 Pipeline per book: wanted -> found -> sent -> owned (or unmatched, re-checked
@@ -29,13 +29,13 @@ from . import matching
 from .library import parse_kbps
 from .scraper import infohash_from_magnet
 
-log = logging.getLogger("abb.wanted")
+log = logging.getLogger("skt.wanted")
 
 HARDCOVER_URL = "https://api.hardcover.app/v1/graphql"
 
-# ABB "request" posts describe a book somebody is ASKING for — there's no
+# SKT "request" posts describe a book somebody is ASKING for — there's no
 # torrent behind them, so they must never become a pick.
-ABB_REQUEST_RE = re.compile(r"\(\s*REQ", re.IGNORECASE)
+SKT_REQUEST_RE = re.compile(r"\(\s*REQ", re.IGNORECASE)
 
 # Self-healing for a starved/blocked Tor exit: after a few consecutive
 # unreachable scrapes on the Tor route, ask for a fresh circuit (rate-limited —
@@ -48,7 +48,7 @@ OWNED_SWEEP_TTL = 300  # seconds between local "did it land in ABS yet?" sweeps
 
 def wanted_queries(title, author):
     """Query ladder for one wanted book: MAXIMUM search area first, targeted
-    selection later. ABB's search is an AND-ish full-text match, so any extra
+    selection later. SKT's search is an AND-ish full-text match, so any extra
     word (subtitle, volume designator, an author who only wrote the comic
     edition) silently zeroes the results. The primary query is therefore the
     bare stem — title cut at subtitle/parenthetical, trailing volume/book/part
@@ -135,7 +135,7 @@ class WantedService:
                           json={"query": query, "variables": variables or {}},
                           headers={"authorization": token,
                                    "content-type": "application/json",
-                                   "user-agent": "audiobookbay-automated (self-hosted wanted-list sync)"},
+                                   "user-agent": "sktorrent-automated (self-hosted wanted-list sync)"},
                           timeout=30)
         r.raise_for_status()
         data = r.json()
@@ -214,25 +214,25 @@ class WantedService:
 
     @staticmethod
     def _match_against(books, title, author):
-        """STRONG-only matches of scraped ABB results against one clean wanted
+        """STRONG-only matches of scraped SKT results against one clean wanted
         identity. The wanted book acts as a one-item 'library' for the same
         author-gated matcher used everywhere."""
         target = [{"title": title, "author": author, "series": [], "language": ""}]
         hits = []
         for b in books:
             raw = b.get("title", "")
-            if ABB_REQUEST_RE.search(raw):
+            if SKT_REQUEST_RE.search(raw):
                 continue
             rt, ra = matching.split_title_author(raw)
-            abb = {"raw": raw, "title": rt, "author": ra,
+            skt = {"raw": raw, "title": rt, "author": ra,
                    "language": b.get("language", "")}
-            tier, _s, _i, _r = matching.best_match(abb, target)
+            tier, _s, _i, _r = matching.best_match(skt, target)
             if tier == matching.STRONG:
                 hits.append(b)
         return hits
 
     def search_one(self, row, sess=None):
-        """Search ABB for one wanted book and update its row. Returns the new
+        """Search SKT for one wanted book and update its row. Returns the new
         status. A failed scrape (mirror unreachable / blocked exit) is NOT
         "unmatched": the row drops back to 'wanted' with the error in detail
         and retries on the short WANTED_RETRY_TTL instead of the daily
@@ -263,14 +263,14 @@ class WantedService:
                 tried += 1
                 books = self.scraper.search(q, max_pages=2, sess=sess)
                 if books is None:
-                    log.info("%r: ABB unreachable on this route; will retry", title)
+                    log.info("%r: SKT unreachable on this route; will retry", title)
                     self.store.wanted_upsert({
                         "hc_id": row["hc_id"], "status": "wanted", "searched_at": now,
-                        "detail": "AudioBook Bay didn't respond on the background "
+                        "detail": "Sktorrent.eu didn't respond on the background "
                                   "route — retrying shortly"})
                     return "unreachable"  # row status is 'wanted'; sentinel drives renewal
                 considered += len(books)
-                usable = [b for b in books if not ABB_REQUEST_RE.search(b.get("title", ""))][:25]
+                usable = [b for b in books if not SKT_REQUEST_RE.search(b.get("title", ""))][:25]
                 if not usable:
                     continue
                 # The pick comes from ONE small AI verdict over this query's
@@ -577,7 +577,7 @@ class WantedService:
 
     def _worker(self):
         """Background loop: keep the wanted list synced and searched.
-        Deliberately gentle — at most 3 ABB searches per minute-tick and a
+        Deliberately gentle — at most 3 SKT searches per minute-tick and a
         couple of Hardcover calls per sync TTL. Exits when stop() is called
         (a settings change rebuilt the service with a fresh worker)."""
         while not self._stop.is_set():

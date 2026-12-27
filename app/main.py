@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 
 load_dotenv()  # before create_app so FLASK_SECRET_KEY etc. in .env are seen
 
-from abb import create_app  # noqa: E402  (dotenv must load first)
+from skt import create_app  # noqa: E402  (dotenv must load first)
 
 app = create_app()
 

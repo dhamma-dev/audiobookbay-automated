@@ -1,4 +1,4 @@
-from abb.storage import Store
+from skt.storage import Store
 from tests.conftest import make_config
 
 

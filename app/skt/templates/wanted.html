@@ -12,7 +12,7 @@
         <div>
             <span class="page-header-eyebrow">Hardcover</span>
             <h1>Wanted books</h1>
-            <p>Your Hardcover “Want to Read” list, pre-searched on AudioBook Bay in the
+            <p>Your Hardcover “Want to Read” list, pre-searched on Sktorrent.eu in the
                background. Each book's results are AI-rated once when found, then kept —
                no repeat lookups unless you force a re-check.</p>
         </div>
@@ -70,7 +70,7 @@
 {% elif added in ('unreachable', 'wanted') %}
 <div class="alert alert-warning" role="status">
     <i data-lucide="info" aria-hidden="true"></i>
-    <span>“{{ added_t }}” is queued — AudioBook Bay wasn't reachable just now; it'll retry automatically. Nothing more to do.</span>
+    <span>“{{ added_t }}” is queued — Sktorrent.eu wasn't reachable just now; it'll retry automatically. Nothing more to do.</span>
 </div>
 {% elif added == 'invalid' %}
 <div class="alert alert-error" role="alert">
@@ -193,7 +193,7 @@
                     <form method="post" action="{{ url_for('actions.wanted_research', hc_id=r.hc_id) }}" class="wanted-inline-form">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-secondary btn-upgrade-search" data-busy=""
-                                title="Re-check AudioBook Bay for this book now (uses your browser's Tor/Direct route)">
+                                title="Re-check Sktorrent.eu for this book now (uses your browser's Tor/Direct route)">
                             <i data-lucide="rotate-cw" aria-hidden="true"></i>
                         </button>
                     </form>

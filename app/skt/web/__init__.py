@@ -8,4 +8,4 @@ from flask import current_app
 
 def svc():
     """The Services container wired up by create_app()."""
-    return current_app.extensions["abb"]
+    return current_app.extensions["skt"]

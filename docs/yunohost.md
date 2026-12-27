@@ -8,30 +8,32 @@ and YunoHost's SSO — no Docker involved.
 ## Install
 
 YunoHost only accepts app-repository URLs whose **repository name ends in
-`_ynh`** (it validates the URL against a `…/repo_ynh` pattern). On GitHub,
-rename the repository to `audiobookbay-automated_ynh`; GitHub keeps redirects
-from the old name, so nothing else breaks.
+`_ynh`** (it validates the URL against a `…/repo_ynh` pattern), which is why
+this fork is named `sktorrent-automated_ynh`.
 
 ```bash
 # From the repository URL (repository must be named ..._ynh)
-yunohost app install https://github.com/vinglyy/audiobookbay-automated_ynh
+yunohost app install https://github.com/vinglyy/sktorrent-automated_ynh
 
 # From a specific branch (e.g. before it lands on main)
-yunohost app install https://github.com/vinglyy/audiobookbay-automated_ynh/tree/dev
+yunohost app install https://github.com/vinglyy/sktorrent-automated_ynh/tree/dev
 
 # Or from a local clone: the CLI accepts a folder path and skips the
 # "_ynh" URL check. Upgrades must then pass the folder again with --file.
-git clone https://github.com/vinglyy/audiobookbay-automated /tmp/abb_ynh
-yunohost app install /tmp/abb_ynh
+git clone https://github.com/vinglyy/sktorrent-automated_ynh /tmp/skt_ynh
+yunohost app install /tmp/skt_ynh
 ```
 
 If the install form says *"YunoHost app repository URLs are expected to look
 like https://domain.tld/path/to/repo_ynh"*, that is exactly this naming rule —
 it is not a problem with the package.
 
-The install form asks for the domain/path, who may access the app, and the
-download-client settings. The client is required: the package validates the
-answers and stops with a clear message if something is missing.
+The install form asks for the domain/path, who may access the app, one shared
+**Sktorrent.eu account** (username + password), and the download-client
+settings. Both the account and the client are required: Sktorrent.eu is
+semi-private and returns no search results to anonymous requests, so the package
+validates the answers and stops with a clear message if something is missing.
+Use a dedicated tracker account rather than your personal one if possible.
 
 - **qBittorrent / Transmission:** host, WebUI/RPC port, username, password.
 - **Deluge:** full Deluge Web UI URL (`http://host:8112`) and password.
@@ -63,18 +65,18 @@ setting then goes stale).
 
 | What | Where |
 | --- | --- |
-| App source + virtualenv | `/var/www/audiobookbay-automated/` |
-| SQLite log, persisted Flask secret, env file | `/home/yunohost.app/audiobookbay-automated/` |
-| systemd unit | `/etc/systemd/system/audiobookbay-automated.service` |
-| nginx config | `/etc/nginx/conf.d/<domain>.d/audiobookbay-automated.conf` |
+| App source + virtualenv | `/var/www/sktorrent-automated/` |
+| SQLite log, persisted Flask secret, env file | `/home/yunohost.app/sktorrent-automated/` |
+| systemd unit | `/etc/systemd/system/sktorrent-automated.service` |
+| nginx config | `/etc/nginx/conf.d/<domain>.d/sktorrent-automated.conf` |
 
-Deployment settings live in `/home/yunohost.app/audiobookbay-automated/env`,
+Deployment settings live in `/home/yunohost.app/sktorrent-automated/env`,
 which systemd reads as the `EnvironmentFile` (it is read as root before the
 service drops privileges). Edit it and restart the service:
 
 ```bash
-sudo nano /home/yunohost.app/audiobookbay-automated/env
-sudo systemctl restart audiobookbay-automated
+sudo nano /home/yunohost.app/sktorrent-automated/env
+sudo systemctl restart sktorrent-automated
 ```
 
 `COOKIE_SECURE` is set automatically when the domain has a certificate. If you
@@ -82,26 +84,34 @@ add HTTPS after installing, set it to `true` in the env file and restart.
 
 ## Tor
 
-The package installs Debian's `tor` package. When the system Tor is already
-listening on `127.0.0.1:9050`, the app reuses it; in that case the in-app
-"renew circuit" button is unavailable (the app does not control that Tor
-instance). If nothing is listening and `TOR_AUTOSTART=true` (the default), the
-app spawns and manages its own Tor process instead.
+The package installs Debian's `tor` package, but **Tor routing is off by
+default**: rotating exit IPs while logged into a personal Sktorrent.eu account
+can trigger the tracker's account protections. When a user opts in and the
+system Tor is already listening on `127.0.0.1:9050`, the app reuses it; in that
+case the in-app "renew circuit" button is unavailable (the app does not control
+that Tor instance). If nothing is listening, the app spawns and manages its own
+Tor process instead.
+
+The SKT account is stored in `/home/yunohost.app/sktorrent-automated/env`
+(mode `600`). If you prefer pasting `uid`/`pass` session cookies instead of
+username/password, set `SKT_UID` and `SKT_PASS` there and leave the login fields
+blank. Searches stay within the `Mluvené slovo` category (`SKT_CATEGORY=24`)
+unless you change that variable.
 
 ## Upgrades, backups, removal
 
 ```bash
 # Git installs: the app is not in the YunoHost catalog, so the repo URL must be
 # passed explicitly (a bare `yunohost app upgrade` stops with "url required").
-yunohost app upgrade audiobookbay-automated \
-    --url https://github.com/vinglyy/audiobookbay-automated_ynh
+yunohost app upgrade sktorrent-automated \
+    --url https://github.com/vinglyy/sktorrent-automated_ynh
 
 # Local-folder installs
-yunohost app upgrade audiobookbay-automated --file /tmp/abb_ynh
+yunohost app upgrade sktorrent-automated --file /tmp/skt_ynh
 
-yunohost backup create --apps audiobookbay-automated
-yunohost app remove audiobookbay-automated          # keep data
-yunohost app remove audiobookbay-automated --purge  # delete data too
+yunohost backup create --apps sktorrent-automated
+yunohost app remove sktorrent-automated          # keep data
+yunohost app remove sktorrent-automated --purge  # delete data too
 ```
 
 Backups include the app source, the data directory (SQLite log, secret key,
